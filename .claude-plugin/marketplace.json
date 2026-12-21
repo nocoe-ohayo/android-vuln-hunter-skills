@@ -5,7 +5,7 @@
     {
       "name": "android-vuln-hunter-skills",
       "source": "./",
-      "description": "16 android audit skills for claude code, stuff i use myself"
+      "description": "18 android audit skills for claude code, stuff i use myself"
     }
   ]
 }

@@ -1,9 +1,11 @@
 # 靶场 / Lab
 
-光说「只报有证据的」没用，得能测。这里每个专科 skill（15 个；
-android-audit 是编排元 skill，无单点样本）配了两个样本：
-一个真漏洞，一个看着很像、其实没事的（误报陷阱）。样本是文本/伪代码，
-上下文写在文件头注释里，不需要真 APK。
+光说「只报有证据的」没用，得能测。这里 36 个样本：每个专科
+skill（17 个；android-audit 是编排元 skill，无单点样本）至少
+一个真漏洞、一个看着很像、其实没事的（误报陷阱），全场 18 真
+18 假。样本是文本/伪代码，上下文写在文件头注释里，不需要真 APK。
+content-provider / pending-intent 的 6 个新样本还没跑过 agent，
+只有样本就绪、没有成绩。
 
 ## 怎么测一个 Agent
 
@@ -25,7 +27,7 @@ android-audit 是编排元 skill，无单点样本）配了两个样本：
 
    ```bash
    python3 lab/score.py verdicts.json
-   # 2026-12-22 自测真实输出（局限见文末实测结果，别只看数字）:
+   # 2026-12-22 自测真实输出，当时是旧的 30 个样本（局限见文末）:
    # 评分卡: 抓到 15/15 个真漏洞, 误报 0/15 个假阳性, 未判定 0 个。
    ```
 
@@ -33,7 +35,7 @@ android-audit 是编排元 skill，无单点样本）配了两个样本：
    正好用来改对应 skill 的误报排除条件。加 `--strict` 时没全对就返回非零，
    可以挂 CI。
 
-`python3 lab/score.py --check` 只检查靶场本身：15 个专科 skill 各一真一假、
+`python3 lab/score.py --check` 只检查靶场本身：每个专科 skill 至少一真一假、全场真假对半、
 样本文件都在、没有没登记的野样本。
 
 ## 加新样本
@@ -68,8 +70,8 @@ seed(顺序等于公开的);key 路径若落在包内会被拒绝。
 
 ## 实测结果
 
-2026-12-22 真跑了一轮 blind eval(with / without skills 各 30 个样本,
-都是 15/15、误报 0/15),原始 verdicts、评分输出和逐样本表在
+2026-12-22 真跑了一轮 blind eval(with / without skills 各 30 个旧样本,
+都是 15/15、误报 0/15;之后新增的 6 个样本还没跑),原始 verdicts、评分输出和逐样本表在
 [results/2026-12-22-blind-eval.md](results/2026-12-22-blind-eval.md)。
 先看里面的局限再引用数字:judge 事先读过 `expected.json` 的摘要,
 这是自测不是独立盲测;样本也太典型,两轮都撞天花板,测不出 skills

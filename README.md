@@ -4,9 +4,11 @@ English | [Simplified Chinese](README.zh-CN.md)
 
 i ran blind test. it tied. so proves nothing yet.
 
-30 samples in lab. 15 real vuln, 15 fake one, looks real but not.
+that run was on the old 30 samples. 15 real vuln, 15 fake one, looks real but not.
 run without skills: TP15 FP0 FN0 TN15.
 run with skills: TP15 FP0 FN0 TN15.
+lab now 36 samples (18/18) after adding content-provider + pending-intent.
+new 6 not run yet, no score for them. don't quote one.
 same. 666 perfect score both time.
 
 bro don't quote this number. samples too textbook. ECB + hardcoded key vs AES-GCM + random nonce, strong model already know this, skills or not same result. also judge is same agent maintain this repo, and already seen answer summary in `lab/expected.json` before. so not clean test. i write all problem here: [lab/results/2026-12-22-blind-eval.md](lab/results/2026-12-22-blind-eval.md)
@@ -15,21 +17,21 @@ need harder samples. need judge never see this repo. before that, this number on
 
 ## what is this
 
-16 skills. for Claude Code / Codex / Cursor.
+18 skills. for Claude Code / Codex / Cursor.
 
 why make this. AI audit APK alone, it report everything. exported Activity = critical. WebView = RCE. see `api_key` string = secret leak. 100 findings, 90 is fake, real bug hide inside. very annoying.
 
-model not stupid. just nobody write down how researcher judge. what is evidence. what to throw away directly. severity how to give. report how to write. so i write my workflow down. 1 orchestrator + 15 specialist. that's it.
+model not stupid. just nobody write down how researcher judge. what is evidence. what to throw away directly. severity how to give. report how to write. so i write my workflow down. 1 orchestrator + 17 specialist. that's it.
 
 ## install
 
 ```bash
 npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh ecosystem, pick skills and agents interactively
 npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # skip the picking, install all for Claude Code + Codex
-curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.1.2/install.sh | bash -s -- --all
+curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.2.0/install.sh | bash -s -- --all
 ```
 
-curl one pin to `v1.1.2` tag, not main. pipe latest push to bash, too exciting, even my own repo. script download same tag tarball, check member before extract. link, `..` escape, too big file, all reject.
+curl one pin to `v1.2.0` tag, not main. pipe latest push to bash, too exciting, even my own repo. script download same tag tarball, check member before extract. link, `..` escape, too big file, all reject.
 
 or clone yourself:
 
@@ -47,7 +49,7 @@ cd android-vuln-hunter-skills
 
 Cursor must go into your project folder. so need path. npx version same: `npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`
 
-don't want all 16? ok:
+don't want all 18? ok:
 
 ```bash
 ./install.sh --list                                   # see names first
@@ -91,6 +93,8 @@ Cursor: copy each `SKILL.md` to `.cursor/rules/<name>.mdc`, add `globs`/`alwaysA
 - [privacy-permissions](skills/privacy-permissions/SKILL.md) — read data before consent? send to who?
 - [crypto-misuse](skills/crypto-misuse/SKILL.md) — algorithm, mode, IV, key together. ECB is not encryption bro.
 - [auth-session](skills/auth-session/SKILL.md) — logout not revoke, refresh token never expire. classic.
+- [content-provider](skills/content-provider/SKILL.md) — provider open door is not bug. SQL splice and openFile path is.
+- [pending-intent](skills/pending-intent/SKILL.md) — mutable + blank intent + handed to other app = blank cheque with your name.
 
 every skill same shape. when use, workflow, pitfalls, false positive exclude, evidence need, severity, report template. output can drop into bounty submission, no reformat.
 
@@ -122,7 +126,7 @@ the backup rules do not exclude this file (only conclude this after actually tes
 
 ## lab
 
-30 samples in `lab/`. 15 specialist, each 2 samples. 1 real, 1 trap. orchestrator no sample, it not single point. text / pseudocode only, no real APK need.
+36 samples in `lab/`. 17 specialist, each at least 1 real + 1 trap, total 18/18. orchestrator no sample, it not single point. text / pseudocode only, no real APK need.
 
 give samples to agent. don't let it see `lab/expected.json`. collect verdict json. then:
 
@@ -134,7 +138,7 @@ miss and false positive print reason. that part useful. tell you which skill exc
 
 want leak-proof, use `lab/blind.py`. it make blind pack, strip comment, neutral name, answer keep outside pack, score with separate key. detail [lab/README.md](lab/README.md). my one real run here [lab/results/2026-12-22-blind-eval.md](lab/results/2026-12-22-blind-eval.md), tied, problem all written there.
 
-later want: each skill 4-6 samples, harder one. half-right validation. whitelist wrong by one. need trace data flow across file. then find independent judge. not yet.
+later want: each skill 4-6 samples, harder one. half-right validation. whitelist wrong by one. need trace data flow across file. then find independent judge. not yet. the 6 new content-provider / pending-intent samples are ready to score, but no agent run on them yet.
 
 ## before you use
 

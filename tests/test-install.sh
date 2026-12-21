@@ -10,8 +10,8 @@ pass() { echo "ok - $1"; }
 # 1. --all 在普通项目目录跑：只装 home，不往当前目录塞 .cursor
 export HOME="$WORK/home1"; mkdir -p "$HOME" "$WORK/proj1"
 (cd "$WORK/proj1" && "$REPO/install.sh" --all >/dev/null)
-test "$(ls "$HOME/.claude/skills" | wc -l)" -eq 16
-test "$(ls "$HOME/.codex/skills" | wc -l)" -eq 16
+test "$(ls "$HOME/.claude/skills" | wc -l)" -eq 18
+test "$(ls "$HOME/.codex/skills" | wc -l)" -eq 18
 test ! -e "$WORK/proj1/.cursor"
 pass "--all 只装 Claude+Codex，不塞当前目录"
 
@@ -31,7 +31,7 @@ printf '#!/bin/sh\ncat "%s/repo.tar.gz"\n' "$WORK" > "$WORK/fakebin/curl"
 chmod +x "$WORK/fakebin/curl"
 cp "$REPO/install.sh" "$WORK/userproj/install.sh"
 (cd "$WORK/userproj" && PATH="$WORK/fakebin:$PATH" bash install.sh --claude >/dev/null)
-test "$(ls "$HOME/.claude/skills" | wc -l)" -eq 16
+test "$(ls "$HOME/.claude/skills" | wc -l)" -eq 18
 test ! -e "$HOME/.claude/skills/my-own-skill"
 test -f "$HOME/.claude/skills/exported-components/SKILL.md"
 pass "curl 版不误装用户自己的 skills/"
@@ -69,7 +69,7 @@ pass "升级清带标记的僵尸，伪造 manifest 删不掉用户 skill"
 # 6. install.js 同样脾气：--all 不塞 .cursor，坏参数先验
 export HOME="$WORK/home6"; mkdir -p "$HOME" "$WORK/proj6"
 (cd "$WORK/proj6" && node "$REPO/bin/install.js" --all >/dev/null)
-test "$(ls "$HOME/.claude/skills" | wc -l)" -eq 16
+test "$(ls "$HOME/.claude/skills" | wc -l)" -eq 18
 test ! -e "$WORK/proj6/.cursor"
 if node "$REPO/bin/install.js" --claude --bogus >/dev/null 2>&1; then
   echo "FAIL: install.js 坏参数应该报错"; exit 1
@@ -79,7 +79,7 @@ pass "install.js --all 与坏参数行为一致"
 # 7. --cursor 快乐路径 + 显式装进仓库要报错
 mkdir -p "$WORK/proj7"
 "$REPO/install.sh" --cursor "$WORK/proj7" >/dev/null
-test "$(ls "$WORK/proj7/.cursor/rules/"*.mdc | wc -l)" -eq 16
+test "$(ls "$WORK/proj7/.cursor/rules/"*.mdc | wc -l)" -eq 18
 if (cd "$REPO" && ./install.sh --cursor >/dev/null 2>&1); then
   echo "FAIL: --cursor 装进仓库应该报错"; exit 1
 fi
@@ -220,9 +220,9 @@ json.dump({s["file"]: s["verdict"] for s in samples}, open(f"{work}/perfect.json
 json.dump({s["file"]: "vuln" for s in samples}, open(f"{work}/allvuln.json", "w"))
 PYEOF
 out="$(python3 "$REPO/lab/score.py" --strict "$WORK/perfect.json")"
-case "$out" in *"抓到 15/15"*"误报 0/15"*) ;; *) echo "FAIL: 完美答卷评分不对: $out"; exit 1 ;; esac
+case "$out" in *"抓到 18/18"*"误报 0/18"*) ;; *) echo "FAIL: 完美答卷评分不对: $out"; exit 1 ;; esac
 out="$(python3 "$REPO/lab/score.py" "$WORK/allvuln.json")"
-case "$out" in *"抓到 15/15"*"误报 15/15"*) ;; *) echo "FAIL: 全报漏洞评分不对: $out"; exit 1 ;; esac
+case "$out" in *"抓到 18/18"*"误报 18/18"*) ;; *) echo "FAIL: 全报漏洞评分不对: $out"; exit 1 ;; esac
 pass "SKILL.md 不可信内容齐全，靶场评分卡可跑"
 
 # 15. pin 不能两级漂移：README curl 链接和 PINNED_REF 必须是同一个
@@ -239,7 +239,7 @@ repo = Path(sys.argv[1])
 text = (repo / "install.sh").read_text()
 block = re.search(r'SKILL_HASHES="(.*?)"', text, re.S).group(1)
 pairs = [line.split() for line in block.strip().splitlines()]
-assert len(pairs) == 17, pairs
+assert len(pairs) == 19, pairs
 for rel, want in pairs:
     got = hashlib.sha256((repo / rel).read_bytes()).hexdigest()
     assert got == want, f"指纹过期: {rel} 改了 SKILL.md 记得更新 install.sh 的 SKILL_HASHES"
@@ -252,10 +252,10 @@ fi
 test -f "$REPO/skills/android-audit/templates/report.md"
 pass "pin 同 tag、指纹哈希新鲜、文档数字没漂、元 skill 自带报告模板"
 
-# 16. 伪造指纹：16 个假 skill，name 行抄得一模一样、内容是假的，
+# 16. 伪造指纹：18 个假 skill，name 行抄得一模一样、内容是假的，
 #     curl 版不能装假的，必须去下载正版。
 export HOME="$WORK/home16"; mkdir -p "$HOME" "$WORK/fakeproj16/skills"
-for n in android-audit auth-session cert-validation cleartext-traffic crypto-misuse deep-link dynamic-code-loading exported-components fileprovider hardcoded-secrets ipc-binder native-so plaintext-storage privacy-permissions webview-bridge zip-slip; do
+for n in android-audit auth-session cert-validation cleartext-traffic content-provider crypto-misuse deep-link dynamic-code-loading exported-components fileprovider hardcoded-secrets ipc-binder native-so pending-intent plaintext-storage privacy-permissions webview-bridge zip-slip; do
   mkdir -p "$WORK/fakeproj16/skills/$n"
   printf -- '---\nname: %s\ndescription: fake\n---\nFAKE\n' "$n" > "$WORK/fakeproj16/skills/$n/SKILL.md"
 done
@@ -346,8 +346,8 @@ fi
 pass "Cursor globs 格式对、按 skill 分、sh/js 一致"
 
 # 21. --list / --only / --agents：部分装不抹掉之前装的，卸一个留其余
-test "$("$REPO/install.sh" --list | wc -l)" -eq 16
-test "$(node "$REPO/bin/install.js" --list | wc -l)" -eq 16
+test "$("$REPO/install.sh" --list | wc -l)" -eq 18
+test "$(node "$REPO/bin/install.js" --list | wc -l)" -eq 18
 export HOME="$WORK/home21"; mkdir -p "$HOME"
 "$REPO/install.sh" --only zip-slip,deep-link --claude >/dev/null
 test -d "$HOME/.claude/skills/zip-slip" && test -d "$HOME/.claude/skills/deep-link"
@@ -378,7 +378,7 @@ if "$REPO/install.sh" --only zip-slip,,deep-link --claude >/dev/null 2>&1; then
 fi
 mkdir -p "$WORK/proj22"
 "$REPO/install.sh" --cursor="$WORK/proj22" >/dev/null
-test "$(ls "$WORK/proj22/.cursor/rules/"*.mdc | wc -l)" -eq 16
+test "$(ls "$WORK/proj22/.cursor/rules/"*.mdc | wc -l)" -eq 18
 touch "$WORK/afile22"
 if node "$REPO/bin/install.js" --dry-run --cursor "$WORK/afile22/sub" >/dev/null 2>&1; then
   echo "FAIL: js --cursor 指到文件下面应该拒绝"; exit 1
@@ -466,7 +466,7 @@ pass "版本号一致、文档数字没漂"
 
 # 28. 重复 --only 取并集、同一目标写两遍只跑一次、
 #     --agents cursor + --cursor 项目 不装两份、
-#     --only 反序全选 16 个卸载时旧残留也清。
+#     --only 反序全选 18 个卸载时旧残留也清。
 export HOME="$WORK/home28"; mkdir -p "$HOME"
 out="$("$REPO/install.sh" --dry-run --only zip-slip --only deep-link --claude)"
 case "$out" in *"会把 2 个 skill"*) ;; *) echo "FAIL: sh 重复 --only 没取并集: $out"; exit 1 ;; esac
@@ -482,7 +482,7 @@ case "$out" in *"$WORK/proj28/.cursor/rules"*) ;; *) echo "FAIL: cursor 装错�
 mkdir -p "$HOME/.claude/skills/old-gone28"
 printf 'android-vuln-hunter-skills\nskill=old-gone28\n' > "$HOME/.claude/skills/old-gone28/.avh-owned"
 echo "old-gone28" >> "$HOME/.claude/skills/.android-vuln-hunter-skills.manifest"
-"$REPO/install.sh" --uninstall --claude --only zip-slip,webview-bridge,privacy-permissions,plaintext-storage,native-so,ipc-binder,hardcoded-secrets,fileprovider,exported-components,dynamic-code-loading,deep-link,crypto-misuse,cleartext-traffic,cert-validation,auth-session,android-audit >/dev/null
+"$REPO/install.sh" --uninstall --claude --only zip-slip,webview-bridge,privacy-permissions,plaintext-storage,pending-intent,native-so,ipc-binder,hardcoded-secrets,fileprovider,exported-components,dynamic-code-loading,deep-link,crypto-misuse,content-provider,cleartext-traffic,cert-validation,auth-session,android-audit >/dev/null
 test ! -e "$HOME/.claude/skills/old-gone28" || { echo "FAIL: --only 反序全选卸载留了旧残留"; exit 1; }
 test ! -e "$HOME/.claude/skills/.android-vuln-hunter-skills.manifest"
 pass "重复 --only 并集、目标去重、占位让位、全选即全量"

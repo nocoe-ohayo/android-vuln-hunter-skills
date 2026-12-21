@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # lab/score.py — 靶场评分卡。
-# 每个 skill 有两个样本: 一个真漏洞、一个看着像但其实没事的。
+# 每个 skill 至少两个样本: 至少一个真漏洞、一个看着像但其实没事的,
+# 全场真假总数相等(不然全猜一边也能拿高分)。
 # 让 Agent(或你自己)只看样本文件下结论, 把结论写进 verdicts.json,
 # 再跑这个脚本对答案:
 #   python3 lab/score.py verdicts.json
@@ -31,7 +32,8 @@ def load_expected():
 
 
 def check(samples):
-    """靶场自检: 15 个专科 skill 各一真一假, 文件都在, 没有野样本。
+    """靶场自检: 每个专科 skill 至少一真一假, 全场真假对半,
+    文件都在, 没有野样本。
 
     android-audit 是编排元 skill, 没有单点样本, 不进靶场。
     """
@@ -50,13 +52,13 @@ def check(samples):
             problems.append(f"样本登记不完整(要 skill/file/verdict/why): {s!r}")
             continue
         by_skill.setdefault(s["skill"], []).append(s)
-        # 路径必须钉在 lab/<skill>/sample-a|b.* 里。以前只查文件
+        # 路径必须钉在 lab/<skill>/sample-<字母>.* 里。以前只查文件
         # 存在,expected 里写 ../../etc/passwd,blind.py 会把那个
         # 文件剥一遍塞进盲测包发出去——答案文件不该有这本事。
         if not re.fullmatch(
-                rf"lab/{re.escape(s['skill'])}/sample-[ab]\.(java|xml|cpp)",
+                rf"lab/{re.escape(s['skill'])}/sample-[a-z]\.(java|xml|cpp)",
                 s["file"]):
-            problems.append(f"样本路径不对(应为 lab/<skill>/sample-a|b.*): {s['file']}")
+            problems.append(f"样本路径不对(应为 lab/<skill>/sample-<字母>.*): {s['file']}")
         if s["file"] in seen_files:
             problems.append(f"样本重复登记: {s['file']}")
         seen_files.add(s["file"])
@@ -70,8 +72,14 @@ def check(samples):
     for skill in skills:
         got = by_skill.get(skill, [])
         verdicts = sorted(s["verdict"] for s in got)
-        if verdicts != ["clean", "vuln"]:
-            problems.append(f"{skill}: 应有一真一假两个样本, 现在是 {verdicts}")
+        if "vuln" not in verdicts or "clean" not in verdicts:
+            problems.append(f"{skill}: 至少要一真一假, 现在是 {verdicts}")
+    n_vuln = sum(1 for s in samples if isinstance(s, dict)
+                 and s.get("verdict") == "vuln")
+    n_clean = sum(1 for s in samples if isinstance(s, dict)
+                  and s.get("verdict") == "clean")
+    if n_vuln != n_clean:
+        problems.append(f"全场真假不对半: {n_vuln} 真 / {n_clean} 假")
     listed = {s["file"] for s in samples}
     # 递归扫:以前只看 lab/*/* 一层,嵌套目录里或 lab 根目录下的
     # 野样本查不出来,盲测包也不会带它,靶场就悄悄对不上了。

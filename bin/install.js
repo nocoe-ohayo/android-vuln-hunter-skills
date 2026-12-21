@@ -32,14 +32,14 @@ const preflightErrors = [];
 // 反而把用户装好的删了。名单写死 + 装前验完整，缺一个就停，
 // 什么都不动。和 install.sh 的 KNOWN_SKILLS 保持一致。
 const EXPECTED = ['android-audit', 'auth-session', 'cert-validation',
-  'cleartext-traffic', 'crypto-misuse', 'deep-link', 'dynamic-code-loading',
+  'cleartext-traffic', 'content-provider', 'crypto-misuse', 'deep-link', 'dynamic-code-loading',
   'exported-components', 'fileprovider', 'hardcoded-secrets', 'ipc-binder',
-  'native-so', 'plaintext-storage', 'privacy-permissions', 'webview-bridge',
+  'native-so', 'pending-intent', 'plaintext-storage', 'privacy-permissions', 'webview-bridge',
   'zip-slip'];
 
 function skillNames() { return (selected || EXPECTED).slice(); }
 
-// 装之前验包：16 个 SKILL.md 都在、frontmatter name 对得上，
+// 装之前验包：18 个 SKILL.md 都在、frontmatter name 对得上，
 // android-audit 自带的报告模板也在。卸的时候不验——包坏了也得
 // 能卸，卸载只认 manifest + 标记。
 // 文件集必须精确：多一个 EXTRA.md、或一条 .avh-owned 指向别处
@@ -423,12 +423,14 @@ const CURSOR_GLOBS = {
   'android-audit': '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.smali',
   'cert-validation': '**/*.java, **/*.kt, **/*.smali, **/*network*config*.xml',
   'cleartext-traffic': '**/AndroidManifest.xml, **/*network*config*.xml, **/*.java, **/*.kt',
+  'content-provider': '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.smali',
   'deep-link': '**/AndroidManifest.xml, **/assetlinks.json, **/*.java, **/*.kt',
   'exported-components': '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.smali',
   'fileprovider': '**/*file_paths*.xml, **/*provider_paths*.xml, **/AndroidManifest.xml, **/*.java, **/*.kt',
   'hardcoded-secrets': '**/*.java, **/*.kt, **/*.kts, **/*.properties, **/strings.xml, **/google-services.json, **/*.gradle',
   'ipc-binder': '**/*.aidl, **/*.java, **/*.kt, **/*.smali, **/AndroidManifest.xml',
   'native-so': '**/*.c, **/*.cpp, **/*.cc, **/*.h, **/*.hpp, **/CMakeLists.txt, **/*.mk',
+  'pending-intent': '**/*.java, **/*.kt, **/*.smali, **/AndroidManifest.xml',
   'plaintext-storage': '**/*.java, **/*.kt, **/*.smali, **/*backup*.xml, **/*data_extraction*.xml, **/AndroidManifest.xml',
   'privacy-permissions': '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.kts, **/*.gradle',
   'webview-bridge': '**/*.java, **/*.kt, **/*.smali, **/*.html, **/*.js',
@@ -539,7 +541,7 @@ function usage() {
   console.log('      android-vuln-hunter-skills --dry-run --all');
   console.log('  --all 只装 Claude Code + Codex；Cursor 请显式 --cursor /path/to/project');
   console.log('  --uninstall 不带目标时卸 Claude Code + Codex；--dry-run 只打印不落盘');
-  console.log('  --list 列出 16 个 skill；--only a,b 只装这几个；--agents claude,codex 等于 --claude --codex');
+  console.log('  --list 列出 18 个 skill；--only a,b 只装这几个；--agents claude,codex 等于 --claude --codex');
   console.log('  npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all');
 }
 for (let i = 0; i < args.length; i++) {
@@ -594,7 +596,7 @@ for (let i = 0; i < args.length; i++) {
 if (targets.some((t) => t.kind === 'cursor' && t.arg)) {
   targets = targets.filter((t) => t.kind !== 'cursor' || t.arg);
 }
-// --only 全选 16 个（不管顺序）就是全量，卸载时旧残留也该清。
+// --only 全选 18 个（不管顺序）就是全量，卸载时旧残留也该清。
 if (selected && selected.length === EXPECTED.length) selected = null;
 if (targets.length === 0) {
   if (uninstall) { addTarget('claude'); addTarget('codex'); }

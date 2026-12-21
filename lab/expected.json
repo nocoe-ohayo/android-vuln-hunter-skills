@@ -37,6 +37,24 @@
       "why": "登录接口明文 HTTP 且全局放行 cleartext, 同网段中间人直接拿到账号密码。"
     },
     {
+      "skill": "content-provider",
+      "file": "lab/content-provider/sample-a.java",
+      "verdict": "vuln",
+      "why": "导出且无权限的 Provider 把 URI 的 q 和 sortOrder 直接拼进 SQL, selectionArgs 绑了 owner 也护不住拼接处, 普通 App 可注入读私有笔记表。"
+    },
+    {
+      "skill": "content-provider",
+      "file": "lab/content-provider/sample-b.java",
+      "verdict": "clean",
+      "why": "导出是给同门 App 共享, read/write 都是 signature 级权限; 查询还开了 strict + projectionMap + sortOrder 白名单映射, 外部输入只当 key 查表。"
+    },
+    {
+      "skill": "content-provider",
+      "file": "lab/content-provider/sample-c.java",
+      "verdict": "vuln",
+      "why": "openFile 把 URI path 直接拼到 attachments 目录下且不做 canonical 前缀校验, mode 还透传, ../ 能穿到 shared_prefs 等私有文件并以 rw 打开。"
+    },
+    {
       "skill": "crypto-misuse",
       "file": "lab/crypto-misuse/sample-a.java",
       "verdict": "vuln",
@@ -131,6 +149,24 @@
       "file": "lab/native-so/sample-b.cpp",
       "verdict": "vuln",
       "why": "文件里的长度字段不校验就往定长栈缓冲读, 外部可控文件触发栈溢出, 且入口可被外部触达。"
+    },
+    {
+      "skill": "pending-intent",
+      "file": "lab/pending-intent/sample-a.java",
+      "verdict": "vuln",
+      "why": "空 Intent(无 component/action/data)+ FLAG_MUTABLE + URI 读授权, 还作为 extra 递给任意接收方 App, 持有者 fill-in 填上未导出内部页面就能借本 App 身份打开。"
+    },
+    {
+      "skill": "pending-intent",
+      "file": "lab/pending-intent/sample-b.java",
+      "verdict": "clean",
+      "why": "mutable 是快捷回复 RemoteInput 的必需, 但基础 Intent 的 component/action/data 全写死, fill-in 改不了去向, 接收端还校验回复文本长度。"
+    },
+    {
+      "skill": "pending-intent",
+      "file": "lab/pending-intent/sample-c.java",
+      "verdict": "clean",
+      "why": "FLAG_IMMUTABLE + 显式 component, requestCode 按 orderId 区分防覆盖, 通知 PendingIntent 只交给系统, 没有可填的空字段。"
     },
     {
       "skill": "plaintext-storage",

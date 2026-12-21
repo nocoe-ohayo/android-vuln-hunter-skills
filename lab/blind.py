@@ -207,7 +207,7 @@ def load_expected():
     samples = data["samples"]
     # 生成盲测包前先跑靶场自检:expected 里路径写成 ../../某文件
     # 时,以前会把那个文件剥一遍塞进包里发出去。自检把样本路径
-    # 钉死在 lab/<skill>/sample-a|b.*,这种登记过不了。
+    # 钉死在 lab/<skill>/sample-<字母>.*,这种登记过不了。
     import importlib.util
     spec = importlib.util.spec_from_file_location("avh_score", LAB / "score.py")
     score = importlib.util.module_from_spec(spec)
