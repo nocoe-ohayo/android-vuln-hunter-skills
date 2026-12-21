@@ -2,3 +2,4 @@
 *.apk
 *.aab
 .cursor/
+__pycache__/

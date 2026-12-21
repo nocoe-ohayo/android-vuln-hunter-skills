@@ -24,6 +24,7 @@
 
    ```bash
    python3 lab/score.py verdicts.json
+   # EXAMPLE ONLY（仅为输出格式示例，不是实测结果）:
    # 评分卡: 抓到 11/13 个真漏洞, 误报 2/13 个假阳性, 未判定 0 个。
    ```
 
@@ -40,3 +41,20 @@
 `skill` / `file` / `verdict`（`vuln` 或 `clean`）/ `why`（一句话原因），
 然后跑 `--check`。假阳性样本要「看着像」：把缓解措施写在代码里，
 别在注释里直接写答案。
+
+## 盲测(防泄题)
+
+上面的开卷测法有个洞:样本注释里写了上下文(有些接近直接给判断依据),
+`expected.json` 也在仓库里,能读仓库的 Agent 可以抄。`blind.py` 生成
+一份能直接发出去的盲测包:注释全剥掉、文件名换成中性的
+`sample-01`/`sample-02`/… 并打乱顺序、答案单独存成 key 文件放在包外。
+
+```bash
+python3 lab/blind.py make --out /tmp/blind-pack          # 答案在 /tmp/blind-pack.key.json,别一起发
+# 把 /tmp/blind-pack 整个发给 Agent,让它按包里的 INSTRUCTIONS.md 写 verdicts.json
+python3 lab/blind.py score --key /tmp/blind-pack.key.json verdicts.json [--strict]
+```
+
+`make --seed 42` 可复现同一包;key 路径若落在包内会被拒绝。
+注意剥注释会连样本上下文一起剥掉,盲测比开卷更严,个别样本可能因此
+模棱两可——要看的正是没有注释喂答案时判断还站不站得住。

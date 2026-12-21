@@ -17,6 +17,7 @@ jobs:
       - name: lab scorecard + untrusted-content sections
         run: |
           python3 lab/score.py --check
+          python3 tests/test-blind.py
           for f in skills/*/SKILL.md; do
             grep -q "不可信内容" "$f" || { echo "missing untrusted-content: $f"; exit 1; }
           done

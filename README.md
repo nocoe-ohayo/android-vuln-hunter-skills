@@ -127,11 +127,12 @@ Feed the samples to an agent (without letting it see the answers in `lab/expecte
 
 ```bash
 python3 lab/score.py verdicts.json
+# EXAMPLE ONLY (illustrative output format, not a measured result):
 # Scorecard: caught 11/13 real vulnerabilities, 2/13 false positives, 0 undecided.
 ```
 
 Misses and false positives print their reasons, which is exactly what you need to fix the matching skill's exclusion conditions.
-See [lab/README.md](lab/README.md) for details.
+For a leak-proof run, `lab/blind.py` builds a blind pack (comments stripped, neutral names, answers kept outside the pack) and scores the verdicts against a separate key. See [lab/README.md](lab/README.md) for details.
 
 ## Companion tools
 

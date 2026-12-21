@@ -160,6 +160,7 @@ explicit false-positive exclusion list — not a hundred noisy findings.
 
 ```bash
 python3 lab/score.py verdicts.json
+# EXAMPLE ONLY（仅为输出格式示例，不是实测结果）:
 # 评分卡: 抓到 11/13 个真漏洞, 误报 2/13 个假阳性, 未判定 0 个。
 ```
 

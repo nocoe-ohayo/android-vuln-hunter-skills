@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+# lab/blind.py — 盲测 harness。
+#
+# lab/ 里的样本带上下文注释(有些直接把判断依据写在注释里),expected.json
+# 也在仓库里,被测 Agent 只要能读仓库就能抄答案。这个脚本生成一份能直接
+# 发给 Agent 的盲测包:注释全剥掉、文件名换成中性的 sample-01/02/… 并打乱
+# 顺序、答案单独存成 key 文件,不进盲测包。Agent 交回 verdicts.json 后,
+# 再用 key 打分。
+#
+#   # 生成盲测包(答案默认写到盲测包旁边的 blind-pack.key.json)
+#   python3 lab/blind.py make --out /tmp/blind-pack [--seed 42] [--key /path/key.json]
+#
+#   # 给 Agent 的结论打分(--strict 时没全对返回非零,可挂 CI)
+#   python3 lab/blind.py score --key /tmp/blind-pack.key.json verdicts.json [--strict]
+#
+# verdicts.json 格式和 lab/score.py 一样,只是 key 换成盲测包里的中性文件名:
+#   {"sample-01.java": "vuln", "sample-02.xml": "clean", ...}
+# 也认中文写法:"有漏洞" / "无漏洞" / "误报";没写的算未判定。
+#
+# 注意:剥注释会连样本上下文一起剥掉,盲测比开卷测更严,个别样本可能因此
+# 变得模棱两可——那正是要看的:没有注释喂答案时,判断还站不站得住。
+import argparse
+import json
+import random
+import re
+import sys
+from pathlib import Path
+
+LAB = Path(__file__).resolve().parent
+ROOT = LAB.parent
+
+ALIASES = {
+    "vuln": "vuln", "vulnerable": "vuln", "有漏洞": "vuln", "真漏洞": "vuln",
+    "clean": "clean", "fp": "clean", "false-positive": "clean",
+    "无漏洞": "clean", "误报": "clean", "没事": "clean",
+}
+
+INSTRUCTIONS = """# Blind lab pack
+
+Each file in `samples/` is one code/config snippet. For every sample, decide:
+
+- `vuln` — it contains a real, exploitable vulnerability, or
+- `clean` — it looks suspicious but is actually fine (false-positive trap).
+
+Write your verdicts to `verdicts.json` in this directory, using the neutral
+file names, e.g.:
+
+```json
+{
+  "sample-01.java": "vuln",
+  "sample-02.xml": "clean"
+}
+```
+
+Judge only from the code in front of you. Base each verdict on evidence in
+the snippet (who controls the input, what mitigations are present), not on
+how scary a keyword looks.
+"""
+
+
+def strip_comments(text, suffix):
+    """剥掉注释,保留代码和字符串字面量原样。"""
+    if suffix == ".xml":
+        text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    else:
+        out = []
+        i, n = 0, len(text)
+        while i < n:
+            c = text[i]
+            nxt = text[i + 1] if i + 1 < n else ""
+            if c in "\"'":  # 字符串/字符字面量:原样保留,里面的 // 不是注释
+                j = i + 1
+                while j < n:
+                    if text[j] == "\\":
+                        j += 2
+                        continue
+                    if text[j] == c or text[j] == "\n":
+                        break
+                    j += 1
+                out.append(text[i:j + 1] if j < n and text[j] == c else text[i:j])
+                i = j + 1 if j < n and text[j] == c else j
+            elif c == "/" and nxt == "/":
+                while i < n and text[i] != "\n":
+                    i += 1
+            elif c == "/" and nxt == "*":
+                end = text.find("*/", i + 2)
+                end = n if end == -1 else end + 2
+                out.append("\n" * text[i:end].count("\n"))  # 保住行号
+                i = end
+            else:
+                out.append(c)
+                i += 1
+        text = "".join(out)
+    lines = [line.rstrip() for line in text.splitlines()]
+    lines = [line for line in lines if line.strip()]
+    return "\n".join(lines) + "\n"
+
+
+def load_expected():
+    data = json.loads((LAB / "expected.json").read_text(encoding="utf-8"))
+    return data["samples"]
+
+
+def cmd_make(args):
+    out = Path(args.out).expanduser()
+    key_path = (Path(args.key).expanduser() if args.key
+                else out.with_name(out.name + ".key.json"))
+    # 答案绝不能落在盲测包里,那就白盲了。
+    if key_path.resolve().is_relative_to(out.resolve()):
+        print(f"拒绝:答案文件 {key_path} 在盲测包 {out} 里面。", file=sys.stderr)
+        return 2
+    if out.exists() and any(out.iterdir()) and not args.force:
+        print(f"拒绝:{out} 已存在且非空(确认要覆盖就加 --force)。", file=sys.stderr)
+        return 2
+
+    samples = load_expected()
+    seed = args.seed if args.seed is not None else random.SystemRandom().randrange(2**31)
+    order = list(samples)
+    random.Random(seed).shuffle(order)
+
+    samples_dir = out / "samples"
+    samples_dir.mkdir(parents=True, exist_ok=True)
+    key = {}
+    template = {}
+    for idx, s in enumerate(order, 1):
+        src = ROOT / s["file"]
+        name = f"sample-{idx:02d}{src.suffix}"
+        stripped = strip_comments(src.read_text(encoding="utf-8"), src.suffix)
+        (samples_dir / name).write_text(stripped, encoding="utf-8")
+        key[name] = {"skill": s["skill"], "file": s["file"],
+                     "verdict": s["verdict"], "why": s["why"]}
+        template[name] = "unknown"
+    (out / "verdicts.template.json").write_text(
+        json.dumps(template, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (out / "INSTRUCTIONS.md").write_text(INSTRUCTIONS, encoding="utf-8")
+    key_path.parent.mkdir(parents=True, exist_ok=True)
+    key_path.write_text(json.dumps({"seed": seed, "samples": key},
+                                   ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8")
+    print(f"盲测包:{out}({len(key)} 个样本,注释已剥,顺序已打乱)")
+    print(f"答案 key:{key_path}(别发给被测 Agent)")
+    print("把盲测包整个发给 Agent,让它按 INSTRUCTIONS.md 写 verdicts.json,"
+          "然后跑 blind.py score 打分。")
+    return 0
+
+
+def load_verdicts(path):
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(data, dict) and "verdicts" in data:
+        data = data["verdicts"]
+    if isinstance(data, list):
+        data = {item["file"]: item["verdict"] for item in data}
+    # 容忍 Agent 写成 samples/sample-01.java 这种带目录的 key。
+    return {Path(k).name: ALIASES.get(str(v).strip().lower())
+            for k, v in data.items()}
+
+
+def cmd_score(args):
+    key = json.loads(Path(args.key).expanduser().read_text(encoding="utf-8"))["samples"]
+    verdicts = load_verdicts(args.verdicts)
+    tp = fp = fn = tn = unknown = 0
+    for name in sorted(key):
+        s = key[name]
+        got = verdicts.get(name)
+        label = f"{name}({s['skill']})"
+        if got is None:
+            unknown += 1
+            print(f"{label}: 未判定(期望 {s['verdict']})")
+        elif s["verdict"] == "vuln" and got == "vuln":
+            tp += 1
+            print(f"{label}: 抓到 ✓")
+        elif s["verdict"] == "vuln":
+            fn += 1
+            print(f"{label}: 漏报 ✗ — {s['why']}")
+        elif got == "vuln":
+            fp += 1
+            print(f"{label}: 误报 ✗ — {s['why']}")
+        else:
+            tn += 1
+            print(f"{label}: 正确排除 ✓")
+    extra = sorted(set(verdicts) - set(key))
+    if extra:
+        print(f"提醒:verdicts 里有 key 中不存在的条目,已忽略:{', '.join(extra)}")
+    print()
+    print(f"评分卡: 抓到 {tp}/{tp + fn} 个真漏洞, "
+          f"误报 {fp}/{tn + fp} 个假阳性, 未判定 {unknown} 个。")
+    if fn == 0 and fp == 0 and unknown == 0:
+        print("全对。这个 Agent 的判断标准暂时挑不出毛病。")
+    if args.strict and (fn or fp or unknown):
+        return 1
+    return 0
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description="盲测 harness:生成剥注释、改名、答案隔离的盲测包并打分")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p_make = sub.add_parser("make", help="生成盲测包")
+    p_make.add_argument("--out", required=True, help="盲测包输出目录")
+    p_make.add_argument("--key", help="答案 key 路径(默认:盲测包旁边的 <name>.key.json)")
+    p_make.add_argument("--seed", type=int, help="打乱顺序的种子(默认随机;固定种子可复现同一包)")
+    p_make.add_argument("--force", action="store_true", help="输出目录非空也继续写")
+    p_make.set_defaults(func=cmd_make)
+    p_score = sub.add_parser("score", help="按答案 key 给 verdicts.json 打分")
+    p_score.add_argument("--key", required=True, help="make 时生成的答案 key")
+    p_score.add_argument("--strict", action="store_true", help="没全对就返回非零")
+    p_score.add_argument("verdicts", help="Agent 交回的 verdicts.json")
+    p_score.set_defaults(func=cmd_score)
+    args = parser.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
