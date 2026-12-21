@@ -12,7 +12,8 @@
     "lab/",
     "install.sh",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    ".claude-plugin/"
   ],
   "keywords": [
     "agent-skills",
@@ -30,5 +31,5 @@
     "type": "git",
     "url": "git+https://github.com/nocoe-ohayo/android-vuln-hunter-skills.git"
   },
-  "version": "1.0.0"
+  "version": "1.1.0"
 }

@@ -28,7 +28,7 @@ CALLER_PWD="${AVH_CALLER_PWD:-$PWD}"  # 先记下调用者在哪，cd 之后 OLD
 # 可以提前定好：README 的 curl 链接和这里写同一个 tag，发版时
 # 给那个 commit 打上同名 tag 推上去，两边就严丝合缝。
 # 想再加一层校验的，设 AVH_TARBALL_SHA256=<哈希> 会在解压前比对。
-PINNED_REF="v1.0.0"
+PINNED_REF="v1.1.0"
 
 # 身边 skills/ 的内容指纹。只查 frontmatter 的 name: 行太弱了，
 # 谁都能照着抄 16 行假的出来，curl 版在别人项目目录里一跑就把
@@ -61,6 +61,7 @@ MAX_TAR_MEMBERS=500
 
 DRY_RUN=0
 UNINSTALL=0
+SELECTED=""  # --only 选的子集，空=全部
 TARGET_KIND=()   # claude / codex / cursor
 TARGET_ARG=()    # cursor 的项目目录（原样），其余为空
 TARGET_DIR=()    # 预检时解析好的绝对目标目录
@@ -72,6 +73,7 @@ usage() {
   echo "      ./install.sh --dry-run --all"
   echo "  --all 只装 Claude Code + Codex；Cursor 请显式 --cursor /path/to/project"
   echo "  --uninstall 不带目标时卸 Claude Code + Codex；--dry-run 只打印不落盘，可和 --uninstall 组合"
+  echo "  --list 列出 16 个 skill；--only a,b 只装这几个；--agents claude,codex 等于 --claude --codex"
 }
 
 add_target() {
@@ -104,6 +106,24 @@ while [ $_i -lt ${#_args[@]} ]; do
         esac
       fi
       add_target cursor "$_arg" ;;
+    --list)
+      for n in $KNOWN_SKILLS; do echo "$n"; done; exit 0 ;;
+    --version|-v) echo "1.1.0"; exit 0 ;;
+    --only|--only=*)
+      case "${_args[$_i]}" in --only=*) _v="${_args[$_i]#--only=}" ;;
+        *) _i=$((_i + 1)); _v="${_args[$_i]:-}" ;; esac
+      SELECTED="$(echo "$_v" | tr ',' ' ')"
+      for n in $SELECTED; do
+        case " $KNOWN_SKILLS " in *" $n "*) ;; *) echo "--only 不对: $n，先 --list 看名字" >&2; exit 1 ;; esac
+      done
+      [ -n "$SELECTED" ] || { echo "--only 是空的" >&2; exit 1; } ;;
+    --agents|--agents=*)
+      case "${_args[$_i]}" in --agents=*) _v="${_args[$_i]#--agents=}" ;;
+        *) _i=$((_i + 1)); _v="${_args[$_i]:-}" ;; esac
+      for ag in $(echo "$_v" | tr ',' ' '); do
+        case "$ag" in claude|codex) add_target "$ag" ;; cursor) add_target cursor "" ;;
+          *) echo "不认识的 agent: $ag（claude/codex/cursor）" >&2; exit 1 ;; esac
+      done ;;
     --uninstall) UNINSTALL=1 ;;
     --dry-run)   DRY_RUN=1 ;;
     --help|-h) usage; exit 0 ;;
@@ -119,6 +139,7 @@ if [ ${#TARGET_KIND[@]} -eq 0 ]; then
   fi
 fi
 
+[ -n "$SELECTED" ] || SELECTED="$KNOWN_SKILLS"
 cd "$(dirname "$0")" 2>/dev/null || true
 
 sha256_of() {  # 没工具就返回空，调用方按「对不上」处理，宁可去下载
@@ -335,7 +356,7 @@ preflight_home_install() {  # $1=dest
   check_link "$parent" "工具目录"
   check_dir_slot "$parent" "工具目录"
   preflight_common "$dest"
-  for n in $KNOWN_SKILLS; do
+  for n in $SELECTED; do
     check_link "$dest/$n" "skill 目录 $n"
     if [ -d "$dest/$n" ] && [ ! -L "$dest/$n" ]; then
       link="$(find "$dest/$n" -type l -print 2>/dev/null | head -1 || true)"
@@ -369,7 +390,7 @@ preflight_cursor() {  # $1=项目目录（已解析） $2=dest
       check_link "$dest/$old.mdc" "规则文件 $old.mdc"
     done
   else
-    for n in $KNOWN_SKILLS; do
+    for n in $SELECTED; do
       check_link "$dest/$n.mdc" "规则文件 $n.mdc"
     done
   fi
@@ -445,9 +466,9 @@ same_as_source() {  # $1=skill名 $2=已装目录
 install_home() {  # $1=工具名 $2=dest
   local tool="$1" dest="$2" n
   if [ "$DRY_RUN" -eq 1 ]; then
-    echo "[dry-run] 会把 16 个 skill 装到 $dest（$tool）"
+    echo "[dry-run] 会把 $(echo $SELECTED | wc -w) 个 skill 装到 $dest（$tool）"
     clean_stale "$dest" "" home
-    for n in $KNOWN_SKILLS; do
+    for n in $SELECTED; do
       if [ -e "$dest/$n" ] || [ -L "$dest/$n" ]; then
         if ! marker_ok_dir "$dest" "$n"; then
           backup_move "$dest/$n" "$dest" "$n"
@@ -461,7 +482,7 @@ install_home() {  # $1=工具名 $2=dest
   fi
   mkdir -p "$dest"
   clean_stale "$dest" "" home
-  for n in $KNOWN_SKILLS; do
+  for n in $SELECTED; do
     if [ -e "$dest/$n" ] || [ -L "$dest/$n" ]; then
       if marker_ok_dir "$dest" "$n" && same_as_source "$n" "$dest/$n"; then
         rm -rf "$dest/$n"   # 我们装的且没被改过，整目录换新不留僵尸
@@ -474,7 +495,7 @@ install_home() {  # $1=工具名 $2=dest
     cp -r "$SKILLS_DIR/$n" "$dest/$n"
     { echo "$OWNER_ID"; echo "skill=$n"; } > "$dest/$n/$MARKER"
   done
-  for n in $KNOWN_SKILLS; do echo "$n"; done | write_manifest "$dest"
+  { for old in $(manifest_entries "$dest"); do in_list "$old" "$KNOWN_SKILLS" && echo "$old"; done; for n in $SELECTED; do echo "$n"; done; } | awk '!seen[$0]++' | write_manifest "$dest"
   echo "✓ $tool: 已装到 $dest"
 }
 
@@ -517,9 +538,9 @@ build_mdc() {  # $1=skill名，.mdc 全文打到 stdout
 install_cursor() {  # $1=项目目录 $2=dest
   local target="$1" dest="$2" n tmp
   if [ "$DRY_RUN" -eq 1 ]; then
-    echo "[dry-run] 会把 16 条 Cursor 规则装到 $dest"
+    echo "[dry-run] 会把 $(echo $SELECTED | wc -w) 条 Cursor 规则装到 $dest"
     clean_stale "$dest" ".mdc" cursor
-    for n in $KNOWN_SKILLS; do
+    for n in $SELECTED; do
       if [ -e "$dest/$n.mdc" ] || [ -L "$dest/$n.mdc" ]; then
         if ! marker_ok_mdc "$dest" "$n"; then
           backup_move "$dest/$n.mdc" "$dest" "$n.mdc"
@@ -533,7 +554,7 @@ install_cursor() {  # $1=项目目录 $2=dest
   fi
   mkdir -p "$dest"
   clean_stale "$dest" ".mdc" cursor
-  for n in $KNOWN_SKILLS; do
+  for n in $SELECTED; do
     # 先生成到临时文件比一比：带标记但被用户改过的 .mdc 先备份
     # 再覆盖，没改过的直接换。临时文件放 dest 里保证 mv 同盘。
     tmp="$(mktemp "$dest/.avh-tmp.XXXXXX")"
@@ -547,7 +568,7 @@ install_cursor() {  # $1=项目目录 $2=dest
     fi
     mv "$tmp" "$dest/$n.mdc"
   done
-  for n in $KNOWN_SKILLS; do echo "$n"; done | write_manifest "$dest"
+  { for old in $(manifest_entries "$dest"); do in_list "$old" "$KNOWN_SKILLS" && echo "$old"; done; for n in $SELECTED; do echo "$n"; done; } | awk '!seen[$0]++' | write_manifest "$dest"
   echo "✓ Cursor: 已装到 $dest"
 }
 
@@ -570,6 +591,9 @@ uninstall_generic() {  # $1=工具名 $2=dest $3=后缀 $4=类型
   for old in $(manifest_entries "$dest"); do
     in_list "$old" "$seen" && continue
     seen="$seen $old"
+    if [ "$SELECTED" != "$KNOWN_SKILLS" ] && ! in_list "$old" "$SELECTED"; then
+      remaining="$remaining $old"; continue
+    fi
     if [ ! -e "$dest/$old$suffix" ] && [ ! -L "$dest/$old$suffix" ]; then
       echo "  $old$suffix 已经不在了，跳过"
       continue

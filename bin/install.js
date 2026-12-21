@@ -22,6 +22,7 @@ const OWNER_ID = 'android-vuln-hunter-skills';
 
 let dryRun = false;
 let uninstall = false;
+let selected = null;  // --only 选的子集，null = 全部
 const preflightErrors = [];
 
 // 名单写死，不从 skills/ 目录现数。以前是现数的：包不完整时
@@ -35,7 +36,7 @@ const EXPECTED = ['android-audit', 'auth-session', 'cert-validation',
   'native-so', 'plaintext-storage', 'privacy-permissions', 'webview-bridge',
   'zip-slip'];
 
-function skillNames() { return EXPECTED.slice(); }
+function skillNames() { return (selected || EXPECTED).slice(); }
 
 // 装之前验包：16 个 SKILL.md 都在、frontmatter name 对得上，
 // android-audit 自带的报告模板也在。卸的时候不验——包坏了也得
@@ -102,6 +103,11 @@ function manifestEntries(dest) {
   return out;
 }
 
+function mergedManifest(dest, names) {
+  // 部分安装别把之前装的从清单里抹掉，不然卸载就找不回它们了
+  const keep = manifestEntries(dest).filter((n) => EXPECTED.includes(n));
+  return [...new Set([...keep, ...names])];
+}
 function writeManifest(dest, names) {
   fs.writeFileSync(path.join(dest, MANIFEST),
     `# ${OWNER_ID} manifest v1\n` + names.join('\n') + '\n');
@@ -216,7 +222,7 @@ function resolveTarget(p) {
 // 挪去备份（以前直接删，用户改过就没了）；没标记的（可能是伪造
 // manifest 想借我们的手删同级目录）留着并提醒。
 function cleanStale(dest, suffix, kind) {
-  const current = new Set(skillNames());
+  const current = new Set(EXPECTED);  // --only 只装子集时，没选的已装 skill 不是残留
   for (const old of manifestEntries(dest)) {
     if (current.has(old)) continue;
     const p = path.join(dest, old + suffix);
@@ -279,7 +285,7 @@ function installHome(tool, dest) {
     fs.cpSync(path.join(skillsDir, name), p, { recursive: true });
     fs.writeFileSync(path.join(p, MARKER), `${OWNER_ID}\nskill=${name}\n`);
   }
-  writeManifest(dest, names);
+  writeManifest(dest, mergedManifest(dest, names));
   console.log(`✓ ${tool}: 已装 ${names.length} 个 skill 到 ${dest}`);
 }
 
@@ -341,7 +347,7 @@ function installCursor(dest) {
     }
     fs.writeFileSync(p, mdc);
   }
-  writeManifest(dest, names);
+  writeManifest(dest, mergedManifest(dest, names));
   console.log(`✓ Cursor: 已装 ${names.length} 条规则到 ${dest}`);
 }
 
@@ -362,6 +368,7 @@ function uninstallGeneric(tool, dest, suffix, kind) {
   const remaining = [];
   for (const old of manifestEntries(dest)) {
     seen.add(old);
+    if (selected && !selected.includes(old)) { remaining.push(old); continue; }
     const p = path.join(dest, old + suffix);
     if (!exists(p)) { console.log(`  ${old}${suffix} 已经不在了，跳过`); continue; }
     if (markerOk(dest, old, kind)) {
@@ -405,6 +412,7 @@ function usage() {
   console.log('      android-vuln-hunter-skills --dry-run --all');
   console.log('  --all 只装 Claude Code + Codex；Cursor 请显式 --cursor /path/to/project');
   console.log('  --uninstall 不带目标时卸 Claude Code + Codex；--dry-run 只打印不落盘');
+  console.log('  --list 列出 16 个 skill；--only a,b 只装这几个；--agents claude,codex 等于 --claude --codex');
   console.log('  npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all');
 }
 for (let i = 0; i < args.length; i++) {
@@ -416,6 +424,28 @@ for (let i = 0; i < args.length; i++) {
     let target = '';
     if (args[i + 1] && !args[i + 1].startsWith('--')) target = args[++i];
     addTarget('cursor', target);
+  } else if (a === '--list') {
+    for (const name of EXPECTED) {
+      let desc = '';
+      try { desc = (fs.readFileSync(path.join(skillsDir, name, 'SKILL.md'), 'utf8').match(/^description:\s*(.+)$/m) || [])[1] || ''; } catch {}
+      console.log(desc ? `${name} — ${desc.trim()}` : name);
+    }
+    process.exit(0);
+  } else if (a === '--version' || a === '-v') {
+    console.log(require(path.join(repoDir, 'package.json')).version); process.exit(0);
+  } else if (a === '--only' || a.startsWith('--only=')) {
+    const v = a === '--only' ? args[++i] : a.slice(7);
+    const names = (v || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const bad = names.filter((n) => !EXPECTED.includes(n));
+    if (!names.length || bad.length) { console.error(`--only 不对: ${bad.join(',') || '(空)'}，先 --list 看名字`); process.exit(1); }
+    selected = [...new Set(names)];
+  } else if (a === '--agents' || a.startsWith('--agents=')) {
+    const v = a === '--agents' ? args[++i] : a.slice(9);
+    for (const ag of (v || '').split(',').map((x) => x.trim()).filter(Boolean)) {
+      if (ag === 'claude' || ag === 'codex') addTarget(ag);
+      else if (ag === 'cursor') addTarget('cursor', '');
+      else { console.error(`不认识的 agent: ${ag}（claude/codex/cursor）`); process.exit(1); }
+    }
   } else if (a === '--uninstall') uninstall = true;
   else if (a === '--dry-run') dryRun = true;
   else if (a === '--help' || a === '-h') { usage(); process.exit(0); }

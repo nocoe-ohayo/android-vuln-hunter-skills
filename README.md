@@ -26,10 +26,10 @@ model not stupid. just nobody write down how researcher judge. what is evidence.
 ```bash
 npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh ecosystem, pick skills and agents interactively
 npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # skip the picking, install all for Claude Code + Codex
-curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.0.0/install.sh | bash -s -- --all
+curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.1.0/install.sh | bash -s -- --all
 ```
 
-curl one pin to `v1.0.0` tag, not main. pipe latest push to bash, too exciting, even my own repo. script download same tag tarball, check member before extract. link, `..` escape, too big file, all reject.
+curl one pin to `v1.1.0` tag, not main. pipe latest push to bash, too exciting, even my own repo. script download same tag tarball, check member before extract. link, `..` escape, too big file, all reject.
 
 or clone yourself:
 
@@ -46,6 +46,24 @@ cd android-vuln-hunter-skills
 ```
 
 Cursor must go into your project folder. so need path. npx version same: `npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`
+
+don't want all 16? ok:
+
+```bash
+./install.sh --list                                   # see names first
+./install.sh --only zip-slip,deep-link --claude       # only these two
+node bin/install.js --only zip-slip --agents claude,codex
+./install.sh --uninstall --only zip-slip --claude     # remove one, keep rest
+```
+
+partial install won't wipe the ones you installed before. manifest merge, not overwrite. i check this in tests because easy bug.
+
+claude code plugin way also work:
+
+```
+/plugin marketplace add nocoe-ohayo/android-vuln-hunter-skills
+/plugin install android-vuln-hunter-skills@nocoe
+```
 
 installer won't delete your stuff. folder it install have `.avh-owned` marker. same name folder but no marker? that's yours. it move to `.avh-backups/` and tell you. uninstall only remove manifest + marker both have. path have symlink, it refuse, not follow. npx `bin/install.js` same behavior.
 

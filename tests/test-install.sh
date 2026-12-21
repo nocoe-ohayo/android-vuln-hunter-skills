@@ -345,4 +345,21 @@ if grep -q 'apk' "$WORK/proj20a/.cursor/rules/android-audit.mdc" && grep '^globs
 fi
 pass "Cursor globs 格式对、按 skill 分、sh/js 一致"
 
+# 21. --list / --only / --agents：部分装不抹掉之前装的，卸一个留其余
+test "$("$REPO/install.sh" --list | wc -l)" -eq 16
+test "$(node "$REPO/bin/install.js" --list | wc -l)" -eq 16
+export HOME="$WORK/home21"; mkdir -p "$HOME"
+"$REPO/install.sh" --only zip-slip,deep-link --claude >/dev/null
+test -d "$HOME/.claude/skills/zip-slip" && test -d "$HOME/.claude/skills/deep-link"
+test ! -e "$HOME/.claude/skills/native-so"
+node "$REPO/bin/install.js" --only native-so --agents claude >/dev/null
+test -d "$HOME/.claude/skills/native-so" && test -d "$HOME/.claude/skills/zip-slip"
+grep -q '^zip-slip$' "$HOME/.claude/skills/.android-vuln-hunter-skills.manifest"
+grep -q '^native-so$' "$HOME/.claude/skills/.android-vuln-hunter-skills.manifest"
+"$REPO/install.sh" --uninstall --only zip-slip --claude >/dev/null
+test ! -e "$HOME/.claude/skills/zip-slip" && test -d "$HOME/.claude/skills/native-so"
+if "$REPO/install.sh" --only nope --claude >/dev/null 2>&1; then echo "FAIL: --only 假名字应该拒绝"; exit 1; fi
+if node "$REPO/bin/install.js" --only nope --claude >/dev/null 2>&1; then echo "FAIL: js --only 假名字应该拒绝"; exit 1; fi
+pass "--list/--only/--agents 部分装卸不误伤"
+
 echo "全部通过"

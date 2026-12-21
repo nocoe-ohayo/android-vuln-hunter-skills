@@ -1,0 +1,11 @@
+{
+  "name": "nocoe",
+  "owner": { "name": "nocoe" },
+  "plugins": [
+    {
+      "name": "android-vuln-hunter-skills",
+      "source": "./",
+      "description": "16 android audit skills for claude code, stuff i use myself"
+    }
+  ]
+}
