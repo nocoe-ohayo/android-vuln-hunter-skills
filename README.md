@@ -7,6 +7,16 @@
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![stars](https://img.shields.io/github/stars/nocoe-ohayo/android-vuln-hunter-skills?style=flat)
 
+## 一行安装 / One-line install
+
+```bash
+npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh 生态，交互选 skill 和 agent
+npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # 不想选，直接全装 Claude Code + Codex
+curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/main/install.sh | bash -s -- --all
+```
+
+装完把 APK 丢给 Agent 说一句「用 exported-components 审计这个 APK，只报有证据的」就行。Cursor 规则要装进项目目录：`npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`。
+
 ## 为什么做这个 / Why
 
 我平时挖 Android 漏洞，用 AI 助手帮忙看 APK 的时候有个很烦的问题：

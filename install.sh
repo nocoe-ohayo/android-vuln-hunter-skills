@@ -3,8 +3,17 @@
 # 用法: ./install.sh [--claude] [--codex] [--cursor [项目目录]] [--all]
 set -euo pipefail
 
-CALLER_PWD="$PWD"          # 先记下调用者在哪，cd 之后 OLDPWD 不可靠
-cd "$(dirname "$0")"
+CALLER_PWD="${AVH_CALLER_PWD:-$PWD}"  # 先记下调用者在哪，cd 之后 OLDPWD 不可靠
+cd "$(dirname "$0")" 2>/dev/null || true
+# curl 一行版：curl -fsSL .../install.sh | bash -s -- --all
+# 这时身边没有 skills/，先把仓库 tarball 拉到临时目录再转交它自己的 install.sh。
+if [ ! -d "skills" ]; then
+  TMP="$(mktemp -d)"
+  echo "下载 android-vuln-hunter-skills …"
+  curl -fsSL "https://codeload.github.com/nocoe-ohayo/android-vuln-hunter-skills/tar.gz/refs/heads/main" \
+    | tar -xz -C "$TMP" --strip-components=1
+  AVH_CALLER_PWD="$CALLER_PWD" exec bash "$TMP/install.sh" "$@"
+fi
 REPO_DIR="$(pwd -P)"
 SKILLS_DIR="skills"
 CURSOR_TARGET=""           # --cursor 后面可跟项目目录
