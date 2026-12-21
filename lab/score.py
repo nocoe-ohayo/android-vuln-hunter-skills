@@ -50,8 +50,8 @@ def check(samples):
             problems.append(f"{skill}: 应有一真一假两个样本, 现在是 {verdicts}")
     listed = {s["file"] for s in samples}
     for f in LAB.glob("*/*"):
-        if "__pycache__" in f.parts:
-            continue
+        if "__pycache__" in f.parts or f.parent.name == "results":
+            continue  # results/ 是已发布的实测结果,不是样本
         rel = f.relative_to(ROOT).as_posix()
         if rel not in listed:
             problems.append(f"没登记进 expected.json 的样本: {rel}")

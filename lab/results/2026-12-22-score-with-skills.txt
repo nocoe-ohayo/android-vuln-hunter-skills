@@ -1,0 +1,33 @@
+sample-01.java(privacy-permissions): 正确排除 ✓
+sample-02.xml(fileprovider): 抓到 ✓
+sample-03.java(auth-session): 正确排除 ✓
+sample-04.cpp(native-so): 抓到 ✓
+sample-05.java(ipc-binder): 正确排除 ✓
+sample-06.java(exported-components): 正确排除 ✓
+sample-07.java(webview-bridge): 抓到 ✓
+sample-08.cpp(native-so): 正确排除 ✓
+sample-09.java(cert-validation): 抓到 ✓
+sample-10.java(cert-validation): 正确排除 ✓
+sample-11.java(deep-link): 正确排除 ✓
+sample-12.java(hardcoded-secrets): 正确排除 ✓
+sample-13.xml(cleartext-traffic): 正确排除 ✓
+sample-14.java(zip-slip): 抓到 ✓
+sample-15.java(zip-slip): 正确排除 ✓
+sample-16.java(crypto-misuse): 正确排除 ✓
+sample-17.java(hardcoded-secrets): 抓到 ✓
+sample-18.java(plaintext-storage): 抓到 ✓
+sample-19.java(ipc-binder): 抓到 ✓
+sample-20.xml(cleartext-traffic): 抓到 ✓
+sample-21.java(dynamic-code-loading): 抓到 ✓
+sample-22.java(dynamic-code-loading): 正确排除 ✓
+sample-23.java(crypto-misuse): 抓到 ✓
+sample-24.java(webview-bridge): 正确排除 ✓
+sample-25.java(privacy-permissions): 抓到 ✓
+sample-26.java(auth-session): 抓到 ✓
+sample-27.java(plaintext-storage): 正确排除 ✓
+sample-28.java(exported-components): 抓到 ✓
+sample-29.java(deep-link): 抓到 ✓
+sample-30.xml(fileprovider): 正确排除 ✓
+
+评分卡: 抓到 15/15 个真漏洞, 误报 0/15 个假阳性, 未判定 0 个。
+全对。这个 Agent 的判断标准暂时挑不出毛病。

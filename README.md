@@ -134,12 +134,20 @@ Feed the samples to an agent (without letting it see the answers in `lab/expecte
 
 ```bash
 python3 lab/score.py verdicts.json
-# EXAMPLE ONLY (illustrative output format, not a measured result):
-# Scorecard: caught 13/15 real vulnerabilities, 2/15 false positives, 0 undecided.
+# from the 2026-12-22 self-run linked below (read its caveats):
+# Scorecard: caught 15/15 real vulnerabilities, 0/15 false positives, 0 undecided.
 ```
 
 Misses and false positives print their reasons, which is exactly what you need to fix the matching skill's exclusion conditions.
 For a leak-proof run, `lab/blind.py` builds a blind pack (comments stripped, neutral names, answers kept outside the pack) and scores the verdicts against a separate key. See [lab/README.md](lab/README.md) for details.
+
+One self-run is published in [lab/results/2026-12-22-blind-eval.md](lab/results/2026-12-22-blind-eval.md):
+with and without the skills, the judge caught 15/15 real vulnerabilities with
+0/15 false positives on the 30 samples. Read the caveats before quoting that —
+the judge had seen the answer summaries beforehand, the samples are
+textbook-clear enough to hit the ceiling either way, and n=30 synthetic
+snippets prove the harness runs, not that the skills add points. The raw
+verdicts and harness output are in the same folder.
 
 ## Companion tools
 

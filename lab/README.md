@@ -25,8 +25,8 @@ android-audit 是编排元 skill，无单点样本）配了两个样本：
 
    ```bash
    python3 lab/score.py verdicts.json
-   # EXAMPLE ONLY（仅为输出格式示例，不是实测结果）:
-   # 评分卡: 抓到 13/15 个真漏洞, 误报 2/15 个假阳性, 未判定 0 个。
+   # 2026-12-22 自测真实输出（局限见文末实测结果，别只看数字）:
+   # 评分卡: 抓到 15/15 个真漏洞, 误报 0/15 个假阳性, 未判定 0 个。
    ```
 
    漏报和误报会把原因打出来（来自 `expected.json` 的 `why`），
@@ -63,3 +63,12 @@ python3 lab/blind.py score --key /tmp/blind-pack.key.json verdicts.json [--stric
 seed(顺序等于公开的);key 路径若落在包内会被拒绝。
 注意剥注释会连样本上下文一起剥掉,盲测比开卷更严,个别样本可能因此
 模棱两可——要看的正是没有注释喂答案时判断还站不站得住。
+
+## 实测结果
+
+2026-12-22 真跑了一轮 blind eval(with / without skills 各 30 个样本,
+都是 15/15、误报 0/15),原始 verdicts、评分输出和逐样本表在
+[results/2026-12-22-blind-eval.md](results/2026-12-22-blind-eval.md)。
+先看里面的局限再引用数字:judge 事先读过 `expected.json` 的摘要,
+这是自测不是独立盲测;样本也太典型,两轮都撞天花板,测不出 skills
+的增益。

@@ -165,12 +165,18 @@ Skill 无单点样本）配了两个样本：
 
 ```bash
 python3 lab/score.py verdicts.json
-# EXAMPLE ONLY（仅为输出格式示例，不是实测结果）:
-# 评分卡: 抓到 13/15 个真漏洞, 误报 2/15 个假阳性, 未判定 0 个。
+# 2026-12-22 自测的真实输出（局限见下面链接，别只看数字）:
+# 评分卡: 抓到 15/15 个真漏洞, 误报 0/15 个假阳性, 未判定 0 个。
 ```
 
 漏报/误报会打出原因，正好拿来改对应 skill 的排除条件。
 细节见 [lab/README.md](lab/README.md)。
+
+实测跑过一轮，结果在 [lab/results/2026-12-22-blind-eval.md](lab/results/2026-12-22-blind-eval.md)：
+带 skills 和不带 skills 都是抓到 15/15、误报 0/15。引用之前先看里面的
+局限——judge 事先看过答案摘要、样本典型到两轮都撞天花板、n=30 的合成
+片段只能证明 harness 跑得通，证明不了 skills 加了多少分。原始 verdicts
+和评分输出也在同一目录。
 
 ## 配套工具 / Companion tools
 
