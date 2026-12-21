@@ -136,3 +136,5 @@ exclusion rule wrong? pitfall i miss? PR welcome. more people poke, judgment sha
 - [VulnTriage MCP](https://github.com/nocoe-ohayo/vulntriage-mcp) — vuln triage, scoring / CVSS / dedup / Jira draft.
 
 MIT.
+
+nachoneko is too cute btw. ok back to audit.
