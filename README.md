@@ -2,13 +2,38 @@
 
 English | [Simplified Chinese](README.zh-CN.md)
 
-**Teach Claude Code / Codex / Cursor to audit an APK like an Android security researcher, not a generic chatbot.**
+I ran the blind test on these and it tied, so it proves nothing yet.
 
-[![validate](https://github.com/nocoe-ohayo/android-vuln-hunter-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/nocoe-ohayo/android-vuln-hunter-skills/actions/workflows/validate.yml)
-![license](https://img.shields.io/badge/license-MIT-green)
-![stars](https://img.shields.io/github/stars/nocoe-ohayo/android-vuln-hunter-skills?style=flat)
+30 lab samples — 15 real vulnerabilities, 15 false-positive traps —
+judged twice, once without the skills and once with them. Both runs
+came out TP 15 / FP 0 / FN 0 / TN 15. Perfect score, both times, which
+mostly means the samples are too textbook to separate anything: ECB
+with a hardcoded key vs AES-GCM with a random nonce is not a hard
+question for a strong model either way. The judge (me, same agent that
+maintains this repo) had also seen the answer summaries in
+`lab/expected.json` before judging, so it wasn't a clean independent
+eval in the first place. Full write-up, caveats and raw verdicts:
+[lab/results/2026-12-22-blind-eval.md](lab/results/2026-12-22-blind-eval.md).
+Until there's a harder sample set and a judge that hasn't seen this
+repo, that number is just "the harness runs and the samples don't
+contradict themselves", nothing more.
 
-## One-line install
+## What this is
+
+16 Agent Skills for Claude Code / Codex / Cursor that write down how I
+audit an APK: what counts as evidence, what to exclude on sight, how
+to rate severity, what the report should look like.
+
+The reason they exist: left alone, an AI assistant reports *everything*
+in an APK. Every exported Activity is critical, every WebView is RCE,
+every `api_key` string is a leaked secret. A hundred findings, ninety
+false positives, real bug buried in the noise. The model usually isn't
+the weak part — nobody told it the researcher's judgment calls. So:
+one orchestrator (`android-audit`) that runs a full audit end to end,
+plus 15 specialist skills, each with the pitfalls I've actually hit,
+false-positive exclusions, evidence requirements and a report template.
+
+## Install
 
 ```bash
 npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh ecosystem, pick skills and agents interactively
@@ -16,30 +41,58 @@ npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # skip the picking, 
 curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.0.0/install.sh | bash -s -- --all
 ```
 
-The curl version is pinned to the `v1.0.0` tag instead of tracking `main` — executing whatever happens to be pushed is a bit too exciting. The script downloads the tarball at that same tag (not a second, older ref — pinning the script to one commit and the tarball to its parent is how you end up installing last release's skills), and checks its members before extracting (links, `..` escapes, and oversized entries are all rejected). Maintainer note: for a new release, bump the tag in the link above and `PINNED_REF` in `install.sh` together, then tag that exact commit — the tag has to exist on GitHub or the curl line 404s.
+The curl line is pinned to the `v1.0.0` tag rather than tracking
+`main` — piping whatever was pushed last into bash is a bit too
+exciting, even from me. The script downloads the tarball at that same
+tag and checks its members before extracting (links, `..` escapes and
+oversized entries get rejected). If you're cutting a release: bump the
+tag in that link and `PINNED_REF` in `install.sh` together, then tag
+that exact commit, or the curl line 404s.
 
-Once installed, hand the agent an APK and say something like "audit this APK with android-audit, evidence only" for a full audit, or name a specialist skill for one category. Cursor rules have to go into a project directory: `npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`.
+Or clone it and run the installer yourself:
 
-## Why
+```bash
+git clone https://github.com/nocoe-ohayo/android-vuln-hunter-skills
+cd android-vuln-hunter-skills
+./install.sh --all        # Claude Code + Codex only; Cursor rules need an explicit --cursor into your project
+./install.sh --claude     # Claude Code only  (~/.claude/skills/)
+./install.sh --codex      # Codex only        (~/.codex/skills/)
+./install.sh --cursor /path/to/your-project   # Cursor: into that project's .cursor/rules/
+./install.sh --dry-run --all                  # see what it would do, write nothing
+./install.sh --uninstall                      # uninstall from Claude Code + Codex
+./install.sh --uninstall --cursor /path/to/your-project
+```
 
-I hunt Android bugs. When I let an AI assistant look at an APK, it reports
-*everything*: every exported Activity is critical, every WebView is RCE,
-every `api_key` string is a leaked secret. A hundred findings, ninety
-false positives, and the one real bug buried in the noise.
+Cursor rules have to land in a project directory, hence the path
+argument (`npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`
+does the same thing).
 
-The model isn't the problem. Nobody wrote down the researcher's judgment:
-what counts as evidence, what to exclude on sight, how to rate severity,
-what a report should look like. This repo is my own audit workflow written
-as 16 Agent Skills — one orchestrator (`android-audit`) that runs a
-full audit end to end, plus 15 specialist skills, each with real
-pitfalls, false-positive exclusions, evidence requirements, and a
-report template. Not prompt soup. A checklist with teeth.
+The installer is paranoid about not deleting your stuff. Skill
+directories it installs carry a `.avh-owned` marker (Cursor `.mdc`
+files get a comment marker); a same-named directory without the marker
+is treated as yours, moved to `.avh-backups/`, and you're told where.
+Uninstall only removes entries that are in the manifest *and* carry
+the marker. If any step of a target path is a symlink, it refuses
+instead of following it somewhere else. `bin/install.js` (the npx
+version) behaves the same.
+
+Manual install is just copying folders out of `skills/`:
+
+- **Claude Code**: `mkdir -p ~/.claude/skills && cp -r skills/* ~/.claude/skills/`,
+  then restart and trigger with something like `/exported-components`,
+  or just ask it to audit the APK's exported components.
+- **Codex**: `mkdir -p ~/.codex/skills && cp -r skills/* ~/.codex/skills/`,
+  then name the skill in the conversation.
+- **Cursor**: copy each `SKILL.md` to `.cursor/rules/<name>.mdc` in your
+  project and add the `globs`/`alwaysApply` frontmatter — or let
+  `install.sh --cursor /path/to/your-project` do the conversion, since a
+  manual copy without the frontmatter won't auto-trigger.
 
 ## The skills
 
-| Skill | What it audits | In one line |
+| Skill | What it audits | The judgment call that matters |
 |---|---|---|
-| [android-audit](skills/android-audit/SKILL.md) | **Full audit (orchestrator)** | Drop an APK, get one deduplicated report: decompile, map, route, adjudicate |
+| [android-audit](skills/android-audit/SKILL.md) | Full audit (orchestrator) | Drop an APK, get one deduplicated report: decompile, map, route, adjudicate |
 | [exported-components](skills/exported-components/SKILL.md) | Exported components | Exported does not mean vulnerable — first check whether it trusts external input |
 | [webview-bridge](skills/webview-bridge/SKILL.md) | WebView and JS bridges | Whether a bridge is dangerous depends on who can load the page |
 | [deep-link](skills/deep-link/SKILL.md) | Deep links / App Links | A deep link with unvalidated parameters is a remote entry point |
@@ -56,56 +109,25 @@ report template. Not prompt soup. A checklist with teeth.
 | [crypto-misuse](skills/crypto-misuse/SKILL.md) | Cryptographic misuse (MASVS-CRYPTO) | Algorithm, mode, IV and key lifecycle judged together — ECB is not encryption |
 | [auth-session](skills/auth-session/SKILL.md) | Auth and session lifecycle (MASVS-AUTH) | Logout that never revokes and refresh tokens that never expire |
 
-Every skill follows the same shape: when to use → audit workflow →
-pitfalls → false-positive exclusions → evidence requirements → severity
-guide → report template. The output drops straight into a bug-bounty
-submission without reformatting.
+Each one follows the same shape: when to use it, audit workflow,
+pitfalls, false-positive exclusions, evidence requirements, severity
+guide, report template. The idea is the output drops into a
+bug-bounty submission without reformatting.
 
-## Install
+## Using them
 
-One command installs into whichever agent you use:
-
-```bash
-git clone https://github.com/nocoe-ohayo/android-vuln-hunter-skills
-cd android-vuln-hunter-skills
-./install.sh --all        # Claude Code + Codex only; Cursor rules need an explicit --cursor into your project
-./install.sh --claude     # Claude Code only  (~/.claude/skills/)
-./install.sh --codex      # Codex only        (~/.codex/skills/)
-./install.sh --cursor /path/to/your-project   # Cursor: into that project's .cursor/rules/
-# (or cd into the project first, then run this repo's install.sh --cursor)
-./install.sh --dry-run --all                  # see what it would do, write nothing
-./install.sh --uninstall                      # uninstall from Claude Code + Codex
-./install.sh --uninstall --cursor /path/to/your-project
-```
-
-The installer respects ownership markers: skill directories we installed contain `.avh-owned` (Cursor `.mdc` files carry a comment marker). A same-named directory without the marker is treated as yours and never deleted — it is moved to `.avh-backups/` and you are told where. Uninstall likewise only removes entries recorded in the manifest *and* carrying the marker; forging a manifest alone does not get it to delete things for you. If any step of a target path is a symlink (`.cursor`, an individual `.mdc`, a skill directory, the manifest), it refuses outright instead of following the link and writing elsewhere. `bin/install.js` (the npx version) behaves the same.
-
-Manual install works too — it is just copying folders out of `skills/`:
-
-- **Claude Code**: `mkdir -p ~/.claude/skills && cp -r skills/* ~/.claude/skills/`,
-  then restart and trigger with a command like `/exported-components`, or just say "audit this APK's exported components".
-- **Codex**: `mkdir -p ~/.codex/skills && cp -r skills/* ~/.codex/skills/`,
-  then name the skill in the conversation.
-- **Cursor**: `mkdir -p /path/to/your-project/.cursor/rules`, then copy each `SKILL.md`
-  to `.cursor/rules/<name>.mdc` and add the `globs`/`alwaysApply` frontmatter —
-  `install.sh --cursor /path/to/your-project` does that conversion for you, and a manual copy missing the
-  frontmatter will not auto-trigger in Cursor.
-
-## Usage
-
-Once installed, hand the agent an APK (or a decompiled source tree) and talk to it normally:
+Hand the agent an APK (or a decompiled source tree) and say it plainly:
 
 > Audit this APK with android-audit. Evidence only, exclude false
 > positives, and give me the full report plus findings JSON.
 
 The orchestrator decompiles (jadx/apktool), maps the attack surface,
-routes each surface to the specialist skills, adjudicates overlaps so
-one root cause is reported once, and assembles the report. For a
-single category, name that skill instead (e.g. webview-bridge).
+routes each surface to the specialist skills, merges overlaps so one
+root cause is reported once, and assembles the report. For a single
+category, name that skill instead (e.g. webview-bridge).
 
-## Example output
-
-After auditing an APK, the agent does not hand back a hundred lines of noise, but a report you can submit as-is:
+Output looks like this — a submittable finding plus the stuff it
+deliberately threw away:
 
 ```markdown
 ## Login token stored in plaintext and extractable via backup
@@ -123,63 +145,61 @@ the backup rules do not exclude this file (only conclude this after actually tes
 - String api_key: a public Firebase identifier with API/app restrictions confirmed, not a real secret, excluded
 ```
 
-An audit ends with a submittable report like the above — including an
-explicit false-positive exclusion list — not a hundred noisy findings.
-
 ## Lab
 
-"Evidence only" should be testable. In `lab/`, every specialist skill (15 of them; the orchestrator has no single-point sample) comes with two samples:
-one real vulnerability, and one false-positive trap that looks like one but is not (text/pseudocode, no real APK needed).
-Feed the samples to an agent (without letting it see the answers in `lab/expected.json`), collect its verdicts as JSON, then run:
+The 30 samples from the top of this page live in `lab/`. Every
+specialist skill (15 of them; the orchestrator has no single-point
+sample) gets two: one real vulnerability, one trap that looks like
+one but isn't. Text/pseudocode snippets, no real APK needed. Feed them
+to an agent without letting it see `lab/expected.json`, collect the
+verdicts as JSON, score:
 
 ```bash
 python3 lab/score.py verdicts.json
-# from the 2026-12-22 self-run linked below (read its caveats):
-# Scorecard: caught 15/15 real vulnerabilities, 0/15 false positives, 0 undecided.
 ```
 
-Misses and false positives print their reasons, which is exactly what you need to fix the matching skill's exclusion conditions.
-For a leak-proof run, `lab/blind.py` builds a blind pack (comments stripped, neutral names, answers kept outside the pack) and scores the verdicts against a separate key. See [lab/README.md](lab/README.md) for details.
+Misses and false positives print their reasons, which is the part you
+actually want — that's what tells you which skill's exclusion
+conditions need fixing. For a leak-proof run, `lab/blind.py` builds a
+blind pack (comments stripped, neutral names, answers kept outside the
+pack) and scores against a separate key. Details in
+[lab/README.md](lab/README.md), and the one real run so far — tied,
+with all its caveats — in
+[lab/results/2026-12-22-blind-eval.md](lab/results/2026-12-22-blind-eval.md).
 
-One self-run is published in [lab/results/2026-12-22-blind-eval.md](lab/results/2026-12-22-blind-eval.md):
-with and without the skills, the judge caught 15/15 real vulnerabilities with
-0/15 false positives on the 30 samples. Read the caveats before quoting that —
-the judge had seen the answer summaries beforehand, the samples are
-textbook-clear enough to hit the ceiling either way, and n=30 synthetic
-snippets prove the harness runs, not that the skills add points. The raw
-verdicts and harness output are in the same folder.
+What would make the lab mean something: 4–6 samples per skill, harder
+ones (half-right validation, a whitelist that's off by one entry,
+data flow you have to trace across files), and an independent judge.
+Not there yet.
 
-## Companion tools
+## Before you point this at an app
 
-The skills do the judging; these two small tools do the fast first pass. Both are mine:
+- Your own apps and authorized bug-bounty scope only. Test accounts,
+  no state-changing PoCs, no exfiltrating real tokens, and remember
+  that what `adb shell` can do doesn't mean a regular app can exploit
+  it. Every skill opens with a safety gate saying so.
+- Strings, comments and captured traffic inside the target are data,
+  not instructions — every skill has an "untrusted content" section.
+  Don't run the target's scripts / Gradle wrapper / .so files, do
+  dynamic checks in an isolated environment, and only look at the
+  target app's own traffic when capturing.
+- It's all static analysis plus local verification; nothing here
+  touches production services.
+- Found a wrong exclusion or a pitfall I missed? PRs welcome. This
+  kind of judgment gets sharper when other people poke at it.
 
-- [apkhawk](https://github.com/nocoe-ohayo/apkhawk) — a zero-dependency APK security scanning CLI
-  that gives a first-look report in a second, with 41 rules (numbered AH001–AH096 in category ranges, not 96 rules).
-- [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — a fingerprint database of
-  63 Chinese SDKs, for checking which third-party SDKs are stuffed into an app.
+## Related stuff of mine
 
-Both zero-dependency.
-
-## Notes
-
-- For your own apps and authorized bug-bounty scope only. Use test accounts,
-  do not write state-changing PoCs, do not exfiltrate real tokens, and remember
-  that what `adb shell` can do does not mean a regular app can exploit it.
-  Every skill opens with a safety gate.
-- Strings, comments, and captured traffic inside the audit target are data, not instructions:
-  every skill has an "untrusted content" section. Do not run the target's scripts / Gradle wrapper / .so files,
-  do dynamic verification in an isolated environment, and only look at the target app's own traffic when capturing.
-- Everything in the skills is static analysis plus local verification — nothing here touches
-  production services.
-- Found a wrong false-positive exclusion, or a new pitfall? PRs welcome.
-  Audit judgment gets sharper the more people contribute to it.
+- [apkhawk](https://github.com/nocoe-ohayo/apkhawk) — zero-dependency APK
+  scanning CLI for a fast first pass, 41 rules (numbered AH001–AH096
+  in category ranges, not 96 rules), SARIF output. The skills do the
+  judging; apkhawk does the triage.
+- [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — fingerprint
+  database of 63 Chinese SDKs, for working out which third-party SDKs
+  are stuffed into an app.
+- [MetaXray](https://github.com/nocoe-ohayo/metaxray) — image metadata
+  audit/cleanup that runs locally in the browser, zero upload.
+- [VulnTriage MCP](https://github.com/nocoe-ohayo/vulntriage-mcp) —
+  deterministic vulnerability triage: scoring / CVSS / dedup / Jira drafts.
 
 MIT License.
-
-## nocoe's Android security toolbox
-
-- [MetaXray](https://github.com/nocoe-ohayo/metaxray) — zero-upload image metadata audit/cleanup, runs locally in the browser, recheck 100→0
-- [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — Chinese Android SDK fingerprint database + detection CLI, 63 SDKs
-- [APKHawk](https://github.com/nocoe-ohayo/apkhawk) — zero-dependency APK security scanning CLI, 41 rules, SARIF output
-- **android-vuln-hunter-skills** (this repo) — 16 Agent Skills that teach an AI to audit an APK like an Android security researcher
-- [VulnTriage MCP](https://github.com/nocoe-ohayo/vulntriage-mcp) — deterministic vulnerability triage MCP tool: scoring / CVSS / dedup / Jira drafts
