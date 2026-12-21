@@ -1,0 +1,18 @@
+name: validate
+on: [push, pull_request]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: check skills
+        run: |
+          count=$(ls skills/*/SKILL.md | wc -l)
+          echo "skills: $count"
+          test "$count" -ge 13
+          for f in skills/*/SKILL.md; do head -5 "$f" | grep -q "^name:" || { echo "missing name: $f"; exit 1; }; done
+      - name: test install
+        run: |
+          export HOME=$(mktemp -d)
+          ./install.sh --claude
+          ls ~/.claude/skills | wc -l
