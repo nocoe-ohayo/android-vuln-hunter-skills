@@ -244,9 +244,9 @@ for rel, want in pairs:
     got = hashlib.sha256((repo / rel).read_bytes()).hexdigest()
     assert got == want, f"指纹过期: {rel} 改了 SKILL.md 记得更新 install.sh 的 SKILL_HASHES"
 PYEOF
-grep -q "34 rules" "$REPO/README.md" && grep -q "63 SDKs" "$REPO/README.md" || { echo "FAIL: README 数字漂了"; exit 1; }
-grep -q "34 条规则" "$REPO/README.zh-CN.md" && grep -q "63 个 SDK" "$REPO/README.zh-CN.md" || { echo "FAIL: 中文 README 数字漂了"; exit 1; }
-if grep -qE "30 rules|56 SDKs|30 条规则|56 个 SDK" "$REPO/README.md" "$REPO/README.zh-CN.md"; then
+grep -q "41 rules" "$REPO/README.md" && grep -q "63 Chinese SDK" "$REPO/README.md" || { echo "FAIL: README 数字漂了"; exit 1; }
+grep -q "41 条规则" "$REPO/README.zh-CN.md" && grep -q "63 个 SDK" "$REPO/README.zh-CN.md" || { echo "FAIL: 中文 README 数字漂了"; exit 1; }
+if grep -qE "30 rules|34 rules|56 SDKs|30 条规则|34 条规则|56 个 SDK" "$REPO/README.md" "$REPO/README.zh-CN.md"; then
   echo "FAIL: README 里还有旧数字"; exit 1
 fi
 test -f "$REPO/skills/android-audit/templates/report.md"

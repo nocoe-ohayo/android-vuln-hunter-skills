@@ -183,7 +183,7 @@ python3 lab/score.py verdicts.json
 Skill 负责判断，下面两个小工具负责快速扫一遍打底，都是我写的：
 
 - [apkhawk](https://github.com/nocoe-ohayo/apkhawk) — 零依赖 APK 安全扫描 CLI，
-  一秒出第一眼报告，共 34 条规则（编号 AH001–AH080，按类别分段，不是 80 条）。
+  一秒出第一眼报告，共 41 条规则（编号 AH001–AH080，按类别分段，不是 80 条）。
 - [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — 国产 SDK
   指纹数据库（63 个），查一个 App 里塞了哪些第三方 SDK。
 
@@ -213,6 +213,6 @@ MIT License.
 
 - [MetaXray](https://github.com/nocoe-ohayo/metaxray) — 零上传图片元数据审计/清洗，浏览器本地跑，复查 100→0
 - [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — 国产 Android SDK 指纹库 + 检测 CLI，63 个 SDK
-- [APKHawk](https://github.com/nocoe-ohayo/apkhawk) — 零依赖 APK 安全扫描 CLI，34 条规则，SARIF 输出
+- [APKHawk](https://github.com/nocoe-ohayo/apkhawk) — 零依赖 APK 安全扫描 CLI，41 条规则，SARIF 输出
 - **android-vuln-hunter-skills**（本仓库）— 16 个 Agent Skills，让 AI 像 Android 安全研究员一样审计 APK
 - [VulnTriage MCP](https://github.com/nocoe-ohayo/vulntriage-mcp) — 确定性漏洞分级 MCP 工具：评分/CVSS/查重/Jira 草稿
