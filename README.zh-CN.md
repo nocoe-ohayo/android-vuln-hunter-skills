@@ -14,7 +14,7 @@
 ```bash
 npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh 生态，交互选 skill 和 agent
 npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # 不想选，直接全装 Claude Code + Codex
-curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/7ab3466fa35474ec430e8eae68d33f5efd2a54ce/install.sh | bash -s -- --all
+curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/1f0add25e69bc0f40f8e70ff3de4055e9031a9cd/install.sh | bash -s -- --all
 ```
 
 curl 版固定到具体 commit，不追 `main`——推了什么就执行什么太刺激。脚本下载 tarball 时也只下固定版本，解压前查成员（链接、`..` 逃逸、大小上限都拒）。维护者注：发版打 tag 后，把上面链接里的 commit 和 `install.sh` 里的 `PINNED_REF` 一起换成 tag。

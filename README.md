@@ -13,7 +13,7 @@ English | [Simplified Chinese](README.zh-CN.md)
 ```bash
 npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh ecosystem, pick skills and agents interactively
 npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # skip the picking, install all for Claude Code + Codex
-curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/7ab3466fa35474ec430e8eae68d33f5efd2a54ce/install.sh | bash -s -- --all
+curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/1f0add25e69bc0f40f8e70ff3de4055e9031a9cd/install.sh | bash -s -- --all
 ```
 
 The curl version is pinned to a specific commit instead of tracking `main` — executing whatever happens to be pushed is a bit too exciting. The script also downloads the tarball at that pinned version only, and checks its members before extracting (links, `..` escapes, and oversized entries are all rejected). Maintainer note: after tagging a release, update the commit in the link above and `PINNED_REF` in `install.sh` to the tag, together.
