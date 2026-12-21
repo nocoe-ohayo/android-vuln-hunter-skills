@@ -24,7 +24,7 @@ CALLER_PWD="${AVH_CALLER_PWD:-$PWD}"  # 先记下调用者在哪，cd 之后 OLD
 # 就执行什么，太刺激了。发版时把这里和 README 里的 curl 链接一起换成
 # 新 tag（或新 commit）。想再加一层校验的，设 AVH_TARBALL_SHA256=<哈希>
 # 会在解压前比对 tarball 的 SHA-256。
-PINNED_REF="1f0add25e69bc0f40f8e70ff3de4055e9031a9cd"
+PINNED_REF="0cd8c3b8caf080199c04797b852a98c3562fae73"
 MAX_DOWNLOAD_BYTES=20971520   # 20MB，仓库本体远小于这个
 MAX_UNPACKED_BYTES=52428800   # 解压后 50MB，防 gzip 炸弹
 MAX_TAR_MEMBERS=500
