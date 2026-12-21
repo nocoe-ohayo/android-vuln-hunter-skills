@@ -14,7 +14,9 @@ jobs:
             head -5 "$f" | grep -q "^name:" || { echo "missing name: $f"; exit 1; }
             head -5 "$f" | grep -q "^description:" || { echo "missing description: $f"; exit 1; }
           done
-      - name: test install --all in repo (Cursor must skip, not half-fail)
+      - name: install regression tests (foreign skills/, zombie cleanup, arg validation)
+        run: bash tests/test-install.sh
+      - name: test install --all in repo (home only, no .cursor in cwd)
         run: |
           export HOME=$(mktemp -d)
           ./install.sh --all

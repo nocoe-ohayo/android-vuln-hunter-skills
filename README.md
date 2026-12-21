@@ -76,7 +76,7 @@ submission without reformatting.
 ```bash
 git clone https://github.com/nocoe-ohayo/android-vuln-hunter-skills
 cd android-vuln-hunter-skills
-./install.sh --all        # Claude Code + Codex 全装；Cursor 在本仓库目录里会跳过并提示（规则要装进你的项目）
+./install.sh --all        # 只装 Claude Code + Codex；Cursor 规则要显式 --cursor 装进你的项目
 ./install.sh --claude     # 只装 Claude Code  (~/.claude/skills/)
 ./install.sh --codex      # 只装 Codex        (~/.codex/skills/)
 ./install.sh --cursor /path/to/your-project   # Cursor: 装到指定项目的 .cursor/rules/
