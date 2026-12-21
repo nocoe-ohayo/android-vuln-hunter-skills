@@ -137,4 +137,3 @@ exclusion rule wrong? pitfall i miss? PR welcome. more people poke, judgment sha
 
 MIT.
 
-nachoneko is too cute btw. ok back to audit.
