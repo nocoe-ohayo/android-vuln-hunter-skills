@@ -1,0 +1,9 @@
+<!-- 样本上下文: Provider exported=false, grantUriPermissions=true;
+     分享功能把 Uri 授权给外部 App 读。 -->
+<!-- res/xml/file_paths.xml -->
+<paths>
+    <root-path name="root" path="" />
+    <external-path name="ext" path="." />
+</paths>
+<!-- 代码里: FileProvider.getUriForFile(ctx, auth, new File(getFilesDir(), name))
+     name 来自外部传入参数, 授权 flag 带 FLAG_GRANT_READ_URI_PERMISSION -->

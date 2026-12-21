@@ -1,0 +1,8 @@
+<!-- 样本上下文: Provider exported=false, grantUriPermissions=true;
+     分享功能只分享用户选中的一张图片。 -->
+<!-- res/xml/file_paths.xml -->
+<paths>
+    <files-path name="shared_images" path="shared_images/" />
+</paths>
+<!-- 代码里: 文件先复制到 files/shared_images/ 下随机名文件,
+     再 getUriForFile + FLAG_GRANT_READ_URI_PERMISSION 临时授权单个文件 -->

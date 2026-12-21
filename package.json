@@ -11,6 +11,7 @@
     "skills/",
     "templates/",
     "examples/",
+    "lab/",
     "install.sh",
     "README.md",
     "LICENSE"

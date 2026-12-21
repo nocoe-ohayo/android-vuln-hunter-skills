@@ -3,6 +3,10 @@
 //   npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all
 // 逻辑和 install.sh 一致：--all 只装 Claude/Codex 进 home，
 // Cursor 规则装进你的项目，必须显式 --cursor <项目目录>。
+// --uninstall 只删 manifest 记着且带所有权标记的；--dry-run 只打印不落盘。
+// 目标链路上任何一环是符号链接就拒绝；没标记的同名 skill 当成用户自己的，
+// 挪到 .avh-backups/ 备份，绝不静默删。manifest 只是清单，谁都能伪造，
+// 删东西只认标记（skill 目录里的 .avh-owned / .mdc 里的 avh-owned 注释）。
 // 零依赖，Node >= 16.7（fs.cpSync 是 16.7 才有的）。
 'use strict';
 const fs = require('fs');
@@ -13,105 +17,359 @@ const repoDir = path.resolve(__dirname, '..');
 const skillsDir = path.join(repoDir, 'skills');
 const callerPwd = process.cwd();
 const MANIFEST = '.android-vuln-hunter-skills.manifest';
+const MARKER = '.avh-owned';
+const OWNER_ID = 'android-vuln-hunter-skills';
+
+let dryRun = false;
+let uninstall = false;
+const preflightErrors = [];
 
 function skillNames() {
   return fs.readdirSync(skillsDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory()).map((d) => d.name).sort();
+    .filter((d) => d.isDirectory() && /^[a-z0-9-]+$/.test(d.name) &&
+      fs.existsSync(path.join(skillsDir, d.name, 'SKILL.md')))
+    .map((d) => d.name).sort();
 }
 
-// 升级清理：manifest 记着上次装了什么，这次没有的旧 skill 删掉；
-// 还在的整目录删了再拷，旧版本多出来的文件不留僵尸。
-// 只删 manifest 里记过的、名字像 skill 名的，用户自己的 skill 不碰。
-function cleanStale(dest, suffix) {
+function lstat(p) {
+  try { return fs.lstatSync(p); } catch { return null; }
+}
+function isLink(p) {
+  const st = lstat(p);
+  return !!st && st.isSymbolicLink();
+}
+function exists(p) { return lstat(p) !== null; }
+
+function markerOkDir(dest, name) {
+  const f = path.join(dest, name, MARKER);
+  const st = lstat(f);
+  if (!st || !st.isFile()) return false;
+  const lines = fs.readFileSync(f, 'utf8').split('\n').map((s) => s.trim());
+  return lines.includes(OWNER_ID) && lines.includes(`skill=${name}`);
+}
+
+function markerOkMdc(dest, name) {
+  const f = path.join(dest, `${name}.mdc`);
+  const st = lstat(f);
+  if (!st || !st.isFile()) return false;
+  return fs.readFileSync(f, 'utf8').split('\n')
+    .some((s) => s.trim() === `<!-- avh-owned: ${OWNER_ID}/${name} -->`);
+}
+
+function markerOk(dest, name, kind) {
+  return kind === 'cursor' ? markerOkMdc(dest, name) : markerOkDir(dest, name);
+}
+
+// manifest 只当清单读：跳注释/空行，名字不像 skill 名的忽略，最多 200 行。
+function manifestEntries(dest) {
   const mf = path.join(dest, MANIFEST);
-  if (!fs.existsSync(mf)) return;
-  const current = new Set(skillNames());
-  for (const old of fs.readFileSync(mf, 'utf8').split('\n')) {
-    if (!/^[a-z0-9-]+$/.test(old) || current.has(old)) continue;
-    fs.rmSync(path.join(dest, old + (suffix || '')), { recursive: true, force: true });
+  const st = lstat(mf);
+  if (!st || !st.isFile()) return [];
+  const out = [];
+  for (const raw of fs.readFileSync(mf, 'utf8').split('\n').slice(0, 200)) {
+    const line = raw.replace(/\r$/, '');
+    if (!line || line.startsWith('#')) continue;
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(line)) continue;
+    if (!out.includes(line)) out.push(line);
+  }
+  return out;
+}
+
+function writeManifest(dest, names) {
+  fs.writeFileSync(path.join(dest, MANIFEST),
+    `# ${OWNER_ID} manifest v1\n` + names.join('\n') + '\n');
+}
+
+// 没标记的同名东西挪进 .avh-backups/，不删。
+function backupMove(src, dest, base) {
+  if (dryRun) {
+    console.log(`[dry-run] ${src} 没有我们的标记，会挪到 ${path.join(dest, '.avh-backups', base + '.<时间戳>')} 备份（不删）`);
+    return;
+  }
+  const dir = path.join(dest, '.avh-backups');
+  fs.mkdirSync(dir, { recursive: true });
+  const d = new Date();
+  const pad = (v) => String(v).padStart(2, '0');
+  const ts = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}` +
+    `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  let target = path.join(dir, `${base}.${ts}`);
+  for (let i = 1; exists(target); i++) target = path.join(dir, `${base}.${ts}.${i}`);
+  fs.renameSync(src, target);
+  console.log(`⚠ ${src} 不是我们装的（没有所有权标记），已挪到 ${target}，没删。确认没用了再自己删。`);
+}
+
+// ---- 预检：所有目标都查完才动手 ----
+
+function checkLink(p, label) {
+  if (isLink(p)) {
+    preflightErrors.push(`✗ ${label} 是符号链接，拒绝顺着它写: ${p}\n  先自己确认它指向哪；要装就把它换成真目录/真文件再跑。`);
   }
 }
+function checkDirSlot(p, label) {
+  const st = lstat(p);
+  if (st && !st.isDirectory() && !st.isSymbolicLink()) {
+    preflightErrors.push(`✗ ${label} 存在但不是目录: ${p}，先挪走再跑。`);
+  }
+}
+function preflightCommon(dest) {
+  checkLink(dest, '目标目录');
+  checkDirSlot(dest, '目标目录');
+  checkLink(path.join(dest, MANIFEST), 'manifest');
+  const mf = lstat(path.join(dest, MANIFEST));
+  if (mf && !mf.isFile() && !mf.isSymbolicLink()) {
+    preflightErrors.push(`✗ manifest 存在但不是普通文件: ${path.join(dest, MANIFEST)}`);
+  }
+  checkLink(path.join(dest, '.avh-backups'), '备份目录');
+  checkDirSlot(path.join(dest, '.avh-backups'), '备份目录');
+}
+function findLinkInside(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isSymbolicLink()) return p;
+    if (e.isDirectory()) {
+      const hit = findLinkInside(p);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+function preflightHome(dest) {
+  const parent = path.dirname(dest);
+  checkLink(parent, '工具目录');
+  checkDirSlot(parent, '工具目录');
+  preflightCommon(dest);
+  const names = uninstall ? manifestEntries(dest) : skillNames();
+  for (const name of names) {
+    const p = path.join(dest, name);
+    checkLink(p, `skill 目录 ${name}`);
+    const st = lstat(p);
+    if (!uninstall && st && st.isDirectory()) {
+      const link = findLinkInside(p);
+      if (link) preflightErrors.push(`✗ skill 目录 ${name} 里有符号链接，拒绝覆盖: ${link}`);
+    }
+  }
+}
+function preflightCursor(project, dest) {
+  checkLink(path.join(project, '.cursor'), '.cursor');
+  checkDirSlot(path.join(project, '.cursor'), '.cursor');
+  preflightCommon(dest);
+  const names = uninstall ? manifestEntries(dest) : skillNames();
+  for (const name of names) checkLink(path.join(dest, `${name}.mdc`), `规则文件 ${name}.mdc`);
+}
 
-function writeManifest(dest) {
-  fs.writeFileSync(path.join(dest, MANIFEST), skillNames().join('\n') + '\n');
+// 项目目录规范化：相对路径按调用者位置算，不建目录（dry-run 不能落盘）。
+// 已存在的部分解析符号链接——用户显式指的项目本身是链接可以，
+// 但 .cursor 往里不许是链接，预检会查。
+function resolveTarget(p) {
+  let abs = path.isAbsolute(p) ? p : path.join(callerPwd, p);
+  abs = path.normalize(abs);
+  let cur = abs;
+  let rest = '';
+  while (!exists(cur) && cur !== path.dirname(cur)) {
+    rest = path.join(path.basename(cur), rest);
+    cur = path.dirname(cur);
+  }
+  const real = fs.realpathSync(cur);
+  return rest ? path.join(real, rest) : real;
+}
+
+// ---- 安装 ----
+
+// 升级清理：manifest 记着、这次没有的旧 skill，只有带标记的才删；
+// 没标记的（可能是伪造 manifest 想借我们的手删同级目录）留着并提醒。
+function cleanStale(dest, suffix, kind) {
+  const current = new Set(skillNames());
+  for (const old of manifestEntries(dest)) {
+    if (current.has(old)) continue;
+    const p = path.join(dest, old + suffix);
+    if (!exists(p)) continue;
+    if (markerOk(dest, old, kind)) {
+      if (dryRun) console.log(`[dry-run] 会删掉旧版残留 ${p}（带我们的标记）`);
+      else { fs.rmSync(p, { recursive: true, force: true }); console.log(`  清掉旧版残留 ${old}${suffix}`); }
+    } else {
+      console.log(`⚠ manifest 里记着 ${old}，但 ${p} 没有我们的标记，不删，留着你自己确认。`);
+    }
+  }
 }
 
 function installHome(tool, dest) {
-  fs.mkdirSync(dest, { recursive: true });
-  cleanStale(dest);
-  for (const name of skillNames()) {
-    fs.rmSync(path.join(dest, name), { recursive: true, force: true });
-    fs.cpSync(path.join(skillsDir, name), path.join(dest, name), { recursive: true });
+  const names = skillNames();
+  if (dryRun) {
+    console.log(`[dry-run] 会把 ${names.length} 个 skill 装到 ${dest}（${tool}）`);
+    cleanStale(dest, '', 'home');
+    for (const name of names) {
+      const p = path.join(dest, name);
+      if (exists(p) && !markerOkDir(dest, name)) backupMove(p, dest, name);
+    }
+    console.log(`[dry-run] 会写 manifest: ${path.join(dest, MANIFEST)}`);
+    return;
   }
-  writeManifest(dest);
-  console.log(`✓ ${tool}: 已装 ${skillNames().length} 个 skill 到 ${dest}`);
+  fs.mkdirSync(dest, { recursive: true });
+  cleanStale(dest, '', 'home');
+  for (const name of names) {
+    const p = path.join(dest, name);
+    if (exists(p)) {
+      if (markerOkDir(dest, name)) fs.rmSync(p, { recursive: true, force: true });
+      else backupMove(p, dest, name);
+    }
+    fs.cpSync(path.join(skillsDir, name), p, { recursive: true });
+    fs.writeFileSync(path.join(p, MARKER), `${OWNER_ID}\nskill=${name}\n`);
+  }
+  writeManifest(dest, names);
+  console.log(`✓ ${tool}: 已装 ${names.length} 个 skill 到 ${dest}`);
 }
 
-function resolveDir(p) {
-  const abs = path.isAbsolute(p) ? p : path.join(callerPwd, p);
-  fs.mkdirSync(abs, { recursive: true });
-  return fs.realpathSync(abs);
-}
-
-function installCursor(targetArg) {
-  const target = resolveDir(targetArg || callerPwd);
-  if (target === fs.realpathSync(repoDir)) {
-    console.error('✗ --cursor 要装到你的项目里，不是这个仓库。');
-    console.error('  cd 到项目目录再跑，或指定目录: --cursor /path/to/project');
-    return false;
+function installCursor(dest) {
+  const names = skillNames();
+  if (dryRun) {
+    console.log(`[dry-run] 会把 ${names.length} 条 Cursor 规则装到 ${dest}`);
+    cleanStale(dest, '.mdc', 'cursor');
+    for (const name of names) {
+      const p = path.join(dest, `${name}.mdc`);
+      if (exists(p) && !markerOkMdc(dest, name)) backupMove(p, dest, `${name}.mdc`);
+    }
+    console.log(`[dry-run] 会写 manifest: ${path.join(dest, MANIFEST)}`);
+    return;
   }
-  const dest = path.join(target, '.cursor', 'rules');
   fs.mkdirSync(dest, { recursive: true });
-  cleanStale(dest, '.mdc');
-  for (const name of skillNames()) {
+  cleanStale(dest, '.mdc', 'cursor');
+  for (const name of names) {
+    const p = path.join(dest, `${name}.mdc`);
+    if (exists(p) && !markerOkMdc(dest, name)) backupMove(p, dest, `${name}.mdc`);
     const raw = fs.readFileSync(path.join(skillsDir, name, 'SKILL.md'), 'utf8');
     const m = raw.match(/^description:\s*(.+)$/m);
     const desc = m ? m[1].trim() : name;
-    // 去掉原 frontmatter，换成 Cursor 的 .mdc frontmatter
+    // 去掉原 frontmatter，换成 Cursor 的 .mdc frontmatter，
+    // 末尾加一行所有权标记注释，以后覆盖/卸载靠它认人。
     const body = raw.replace(/^---\n[\s\S]*?\n---\n/, '');
     const mdc = `---\ndescription: ${desc}\n` +
       'globs: ["**/*.xml", "**/*.java", "**/*.kt", "**/*.kts", "**/*.smali", "**/*.apk"]\n' +
-      `alwaysApply: false\n---\n${body}`;
-    fs.writeFileSync(path.join(dest, `${name}.mdc`), mdc);
+      `alwaysApply: false\n---\n${body}\n<!-- avh-owned: ${OWNER_ID}/${name} -->\n`;
+    fs.writeFileSync(p, mdc);
   }
-  writeManifest(dest);
-  console.log(`✓ Cursor: 已装 ${skillNames().length} 条规则到 ${dest}`);
-  return true;
+  writeManifest(dest, names);
+  console.log(`✓ Cursor: 已装 ${names.length} 条规则到 ${dest}`);
 }
+
+// ---- 卸载：只删 manifest 记着、且带我们标记的 ----
+
+function uninstallGeneric(tool, dest, suffix, kind) {
+  const mf = path.join(dest, MANIFEST);
+  const seen = new Set();
+  if (!exists(mf)) {
+    console.log(`${tool}: 没找到 manifest（${mf}），不删任何东西。`);
+    for (const name of skillNames()) {
+      if (markerOk(dest, name, kind)) {
+        console.log(`  注意: ${path.join(dest, name + suffix)} 带我们的标记但不在 manifest 里，留着没删。`);
+      }
+    }
+    return;
+  }
+  const remaining = [];
+  for (const old of manifestEntries(dest)) {
+    seen.add(old);
+    const p = path.join(dest, old + suffix);
+    if (!exists(p)) { console.log(`  ${old}${suffix} 已经不在了，跳过`); continue; }
+    if (markerOk(dest, old, kind)) {
+      if (dryRun) console.log(`[dry-run] 会删 ${p}`);
+      else { fs.rmSync(p, { recursive: true, force: true }); console.log(`  已删 ${old}${suffix}`); }
+    } else {
+      console.log(`⚠ ${p} 没有我们的标记，不删（manifest 里写了也不算数）。`);
+      remaining.push(old);
+    }
+  }
+  for (const name of skillNames()) {
+    if (!seen.has(name) && markerOk(dest, name, kind)) {
+      console.log(`  注意: ${path.join(dest, name + suffix)} 带我们的标记但不在 manifest 里，留着没删。`);
+    }
+  }
+  if (dryRun) {
+    console.log(remaining.length
+      ? `[dry-run] manifest 会保留没删掉的: ${remaining.join(' ')}`
+      : `[dry-run] 会删 manifest: ${mf}`);
+  } else if (remaining.length) {
+    writeManifest(dest, remaining);
+    console.log(`${tool}: 卸了一部分，没标记的留下了，manifest 已更新。`);
+  } else {
+    fs.rmSync(mf, { force: true });
+    console.log(`✓ ${tool}: 已卸载（${dest}）`);
+  }
+}
+
+// ---- 参数解析（先验完再装，别装一半才发现参数打错） ----
 
 const args = process.argv.slice(2);
-if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
+const targets = [];  // {kind, arg}
+function addTarget(kind, arg) {
+  if (!targets.some((t) => t.kind === kind && t.arg === (arg || ''))) {
+    targets.push({ kind, arg: arg || '' });
+  }
+}
+function usage() {
   console.log('用法: android-vuln-hunter-skills [--claude] [--codex] [--cursor [项目目录]] [--all]');
+  console.log('      android-vuln-hunter-skills --uninstall [--claude|--codex|--cursor 项目目录|--all]');
+  console.log('      android-vuln-hunter-skills --dry-run --all');
   console.log('  --all 只装 Claude Code + Codex；Cursor 请显式 --cursor /path/to/project');
+  console.log('  --uninstall 不带目标时卸 Claude Code + Codex；--dry-run 只打印不落盘');
   console.log('  npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all');
-  process.exit(args.length === 0 ? 1 : 0);
 }
-
-// 先验完参数再装，别装一半才发现参数打错（和 install.sh 一个脾气）
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a === '--cursor') {
-    if (args[i + 1] && !args[i + 1].startsWith('--')) i++;
-  } else if (!['--claude', '--codex', '--all'].includes(a)) {
-    console.error(`不认识的参数: ${a}`);
-    process.exit(1);
-  }
-}
-
-let ok = true;
-for (let i = 0; i < args.length; i++) {
-  const a = args[i];
-  if (a === '--claude') installHome('Claude Code', path.join(os.homedir(), '.claude', 'skills'));
-  else if (a === '--codex') installHome('Codex', path.join(os.homedir(), '.codex', 'skills'));
+  if (a === '--claude') addTarget('claude');
+  else if (a === '--codex') addTarget('codex');
+  else if (a === '--all') { addTarget('claude'); addTarget('codex'); }
   else if (a === '--cursor') {
-    let target = null;
+    let target = '';
     if (args[i + 1] && !args[i + 1].startsWith('--')) target = args[++i];
-    ok = installCursor(target) && ok;
-  } else if (a === '--all') {
-    installHome('Claude Code', path.join(os.homedir(), '.claude', 'skills'));
-    installHome('Codex', path.join(os.homedir(), '.codex', 'skills'));
-    console.log('（--all 不装 Cursor；要装规则请跑 --cursor /path/to/your-project）');
+    addTarget('cursor', target);
+  } else if (a === '--uninstall') uninstall = true;
+  else if (a === '--dry-run') dryRun = true;
+  else if (a === '--help' || a === '-h') { usage(); process.exit(0); }
+  else { console.error(`不认识的参数: ${a}`); usage(); process.exit(1); }
+}
+if (targets.length === 0) {
+  if (uninstall) { addTarget('claude'); addTarget('codex'); }
+  else { usage(); process.exit(1); }
+}
+
+// 解析目标 + 预检，全部通过才执行
+for (const t of targets) {
+  if (t.kind === 'claude') t.dest = path.join(os.homedir(), '.claude', 'skills');
+  else if (t.kind === 'codex') t.dest = path.join(os.homedir(), '.codex', 'skills');
+  else {
+    t.project = resolveTarget(t.arg || callerPwd);
+    t.dest = path.join(t.project, '.cursor', 'rules');
+    const realRepo = fs.realpathSync(repoDir);
+    if (t.project === realRepo) {
+      preflightErrors.push('✗ --cursor 要装到你的项目里，不是这个仓库。\n  cd 到项目目录再跑，或指定目录: --cursor /path/to/project');
+    } else if (t.project.startsWith(realRepo + path.sep)) {
+      preflightErrors.push(`✗ --cursor 目标在本仓库里面（${t.project}），换个项目目录。`);
+    }
   }
 }
-if (ok) console.log('装完了。把 APK 丢给 Agent，说：用 exported-components 审计这个 APK，只报有证据的。');
-process.exit(ok ? 0 : 1);
+for (const t of targets) {
+  if (t.kind === 'cursor') preflightCursor(t.project, t.dest);
+  else preflightHome(t.dest);
+}
+if (preflightErrors.length) {
+  for (const e of preflightErrors) console.error(e);
+  console.error('预检没过，什么都没动。');
+  process.exit(1);
+}
+
+for (const t of targets) {
+  if (t.kind === 'claude') {
+    if (uninstall) uninstallGeneric('Claude Code', t.dest, '', 'home');
+    else {
+      installHome('Claude Code', t.dest);
+      if (!dryRun) console.log('  （重启 Claude Code 后生效）');
+    }
+  } else if (t.kind === 'codex') {
+    if (uninstall) uninstallGeneric('Codex', t.dest, '', 'home');
+    else installHome('Codex', t.dest);
+  } else if (uninstall) uninstallGeneric('Cursor', t.dest, '.mdc', 'cursor');
+  else installCursor(t.dest);
+}
+if (dryRun) console.log('dry-run 结束，没动任何文件。');
+else if (uninstall) console.log('卸载完了。备份目录 .avh-backups/（如果有）没动，需要的话自己删。');
+else console.log('装完了。把 APK 丢给 Agent，说：用 exported-components 审计这个 APK，只报有证据的。');

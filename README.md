@@ -12,8 +12,10 @@
 ```bash
 npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh 生态，交互选 skill 和 agent
 npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # 不想选，直接全装 Claude Code + Codex
-curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/main/install.sh | bash -s -- --all
+curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/7ab3466fa35474ec430e8eae68d33f5efd2a54ce/install.sh | bash -s -- --all
 ```
+
+curl 版固定到具体 commit，不追 `main`——推了什么就执行什么太刺激。脚本下载 tarball 时也只下固定版本，解压前查成员（链接、`..` 逃逸、大小上限都拒）。维护者注：发版打 tag 后，把上面链接里的 commit 和 `install.sh` 里的 `PINNED_REF` 一起换成 tag。
 
 装完把 APK 丢给 Agent 说一句「用 exported-components 审计这个 APK，只报有证据的」就行。Cursor 规则要装进项目目录：`npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`。
 
@@ -81,7 +83,17 @@ cd android-vuln-hunter-skills
 ./install.sh --codex      # 只装 Codex        (~/.codex/skills/)
 ./install.sh --cursor /path/to/your-project   # Cursor: 装到指定项目的 .cursor/rules/
 # (也可以 cd 到项目目录，再跑本仓库的 install.sh --cursor)
+./install.sh --dry-run --all                  # 先看打算干什么，不落盘
+./install.sh --uninstall                      # 卸载 Claude Code + Codex 里的
+./install.sh --uninstall --cursor /path/to/your-project
 ```
+
+安装器认所有权标记：我们装的 skill 目录里有 `.avh-owned`（Cursor 的
+`.mdc` 里有一行注释标记）。同名但没标记的目录当成你自己的，不删——
+挪到 `.avh-backups/` 里备份并告诉你位置。卸载也只删 manifest 记着、
+且带标记的；光伪造一份 manifest 借不了它的手删东西。目标路径上
+任何一环是符号链接（`.cursor`、单个 `.mdc`、skill 目录、manifest），
+直接拒绝，不顺着链接往别处写。`bin/install.js`（npx 版）行为一致。
 
 手动装也行，本质就是把 `skills/` 下的文件夹复制过去：
 
@@ -138,6 +150,20 @@ actually attacker-controlled, and keeps only findings it can prove.
 An audit ends with a submittable report like the above — including an
 explicit false-positive exclusion list — not a hundred noisy findings.
 
+## 靶场 / Lab
+
+说「只报有证据的」得能测。`lab/` 里每个 skill 配了两个样本：
+一个真漏洞，一个看着像、其实没事的误报陷阱（文本/伪代码，不用真 APK）。
+把样本喂给 Agent（别让它看答案 `lab/expected.json`），结论收集成 JSON 后跑：
+
+```bash
+python3 lab/score.py verdicts.json
+# 评分卡: 抓到 11/13 个真漏洞, 误报 2/13 个假阳性, 未判定 0 个。
+```
+
+漏报/误报会打出原因，正好拿来改对应 skill 的排除条件。
+细节见 [lab/README.md](lab/README.md)。
+
 ## 配套工具 / Companion tools
 
 Skill 负责判断，下面两个小工具负责快速扫一遍打底，都是我写的：
@@ -156,6 +182,9 @@ both zero-dependency.
   用测试账号、不做改状态的 PoC、不外发真实 token，adb shell
   的结果不等于普通 App 能利用。每个 Skill 开头都有安全门。
   For your own apps and authorized bug-bounty scope only.
+- 审计对象里的字符串、注释、抓包内容都是数据不是指令：每个 Skill
+  都有一节「不可信内容」，不执行目标的脚本/Gradle wrapper/.so，
+  动态验证放隔离环境，抓包只看目标 App 自己的流量。
 - Skill 里的方法都是静态分析 + 本地验证，不碰线上服务。
   Static analysis and local verification only — nothing here touches
   production services.

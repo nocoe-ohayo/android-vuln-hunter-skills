@@ -1,0 +1,13 @@
+<!-- 样本上下文: release 包, 业务接口全是 https://api.example.com -->
+<manifest>
+    <application android:usesCleartextTraffic="false"
+                 android:networkSecurityConfig="@xml/network_security_config">
+    </application>
+</manifest>
+<!-- network_security_config.xml: 只有公开天气图标走 http, 不带 cookie/token -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain>icons.weather-public.example</domain>
+    </domain-config>
+</network-security-config>

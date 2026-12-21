@@ -48,20 +48,23 @@ fi
 test ! -e "$WORK/curl-called"
 pass "参数先验，不下载不误装"
 
-# 5. 升级清理僵尸：旧 manifest 里的已删 skill、skill 目录里的旧文件都要清，
-#    用户自己的 skill 不能动。
+# 5. 升级清理僵尸：带我们标记的旧 skill、skill 目录里的旧文件都要清；
+#    没标记的哪怕写进 manifest（伪造的）也不能删，用户自己的 skill 不能动。
 export HOME="$WORK/home5"; mkdir -p "$HOME"
 "$REPO/install.sh" --claude >/dev/null
 mkdir -p "$HOME/.claude/skills/removed-old-skill" "$HOME/.claude/skills/users-own"
 echo x > "$HOME/.claude/skills/removed-old-skill/SKILL.md"
+printf 'android-vuln-hunter-skills\nskill=removed-old-skill\n' \
+  > "$HOME/.claude/skills/removed-old-skill/.avh-owned"
 echo x > "$HOME/.claude/skills/users-own/SKILL.md"
 echo x > "$HOME/.claude/skills/exported-components/STALE.txt"
 echo "removed-old-skill" >> "$HOME/.claude/skills/.android-vuln-hunter-skills.manifest"
+echo "users-own" >> "$HOME/.claude/skills/.android-vuln-hunter-skills.manifest"
 "$REPO/install.sh" --claude >/dev/null
 test ! -e "$HOME/.claude/skills/removed-old-skill"
 test ! -e "$HOME/.claude/skills/exported-components/STALE.txt"
 test -f "$HOME/.claude/skills/users-own/SKILL.md"
-pass "升级清僵尸，不动用户自己的 skill"
+pass "升级清带标记的僵尸，伪造 manifest 删不掉用户 skill"
 
 # 6. install.js 同样脾气：--all 不塞 .cursor，坏参数先验
 export HOME="$WORK/home6"; mkdir -p "$HOME" "$WORK/proj6"
@@ -81,5 +84,145 @@ if (cd "$REPO" && ./install.sh --cursor >/dev/null 2>&1); then
   echo "FAIL: --cursor 装进仓库应该报错"; exit 1
 fi
 pass "--cursor 正常，装进仓库被拦"
+
+
+# 8. 符号链接拒绝覆盖（install.sh）：.cursor、单个 .mdc、manifest、
+#    home 里的 skill 目录，任一是链接就整单拒绝且什么都不写。
+mkdir -p "$WORK/proj8" "$WORK/elsewhere8"
+ln -s "$WORK/elsewhere8" "$WORK/proj8/.cursor"
+if "$REPO/install.sh" --cursor "$WORK/proj8" >/dev/null 2>&1; then
+  echo "FAIL: .cursor 是符号链接应该拒绝"; exit 1
+fi
+test -z "$(ls -A "$WORK/elsewhere8")"
+mkdir -p "$WORK/proj8b/.cursor/rules"
+echo victim > "$WORK/victim8.txt"
+ln -s "$WORK/victim8.txt" "$WORK/proj8b/.cursor/rules/zip-slip.mdc"
+if "$REPO/install.sh" --cursor "$WORK/proj8b" >/dev/null 2>&1; then
+  echo "FAIL: .mdc 是符号链接应该拒绝"; exit 1
+fi
+test "$(cat "$WORK/victim8.txt")" = victim
+test "$(ls "$WORK/proj8b/.cursor/rules" | wc -l)" -eq 1
+export HOME="$WORK/home8"; mkdir -p "$HOME/.claude/skills" "$WORK/elsewhere8b"
+ln -s "$WORK/elsewhere8b" "$HOME/.claude/skills/deep-link"
+if "$REPO/install.sh" --claude >/dev/null 2>&1; then
+  echo "FAIL: skill 目录是符号链接应该拒绝"; exit 1
+fi
+test -z "$(ls -A "$WORK/elsewhere8b")"
+test "$(ls "$HOME/.claude/skills" | wc -l)" -eq 1
+rm "$HOME/.claude/skills/deep-link"
+ln -s "$WORK/victim8.txt" "$HOME/.claude/skills/.android-vuln-hunter-skills.manifest"
+if "$REPO/install.sh" --claude >/dev/null 2>&1; then
+  echo "FAIL: manifest 是符号链接应该拒绝"; exit 1
+fi
+test "$(cat "$WORK/victim8.txt")" = victim
+pass "install.sh 符号链接一律拒绝，链接目标没被写"
+
+# 9. 符号链接拒绝覆盖（install.js 同样脾气）
+export HOME="$WORK/home9"; mkdir -p "$HOME/.codex/skills" "$WORK/elsewhere9"
+ln -s "$WORK/elsewhere9" "$HOME/.codex/skills/webview-bridge"
+if node "$REPO/bin/install.js" --codex >/dev/null 2>&1; then
+  echo "FAIL: install.js skill 目录是符号链接应该拒绝"; exit 1
+fi
+test -z "$(ls -A "$WORK/elsewhere9")"
+mkdir -p "$WORK/proj9/.cursor"
+ln -s "$WORK/elsewhere9" "$WORK/proj9/.cursor/rules"
+if node "$REPO/bin/install.js" --cursor "$WORK/proj9" >/dev/null 2>&1; then
+  echo "FAIL: install.js .cursor/rules 是符号链接应该拒绝"; exit 1
+fi
+test -z "$(ls -A "$WORK/elsewhere9")"
+pass "install.js 符号链接一律拒绝"
+
+# 10. 所有权标记：同名但没标记的 skill 不静默删，挪去备份；.mdc 同理。
+export HOME="$WORK/home10"
+mkdir -p "$HOME/.claude/skills/exported-components"
+echo mine > "$HOME/.claude/skills/exported-components/keep.txt"
+echo mine > "$HOME/.claude/skills/exported-components/SKILL.md"
+"$REPO/install.sh" --claude >/dev/null
+grep -q "^name: exported-components" "$HOME/.claude/skills/exported-components/SKILL.md"
+ls "$HOME"/.claude/skills/.avh-backups/exported-components.*/keep.txt >/dev/null
+mkdir -p "$WORK/proj10/.cursor/rules"
+echo mine > "$WORK/proj10/.cursor/rules/zip-slip.mdc"
+"$REPO/install.sh" --cursor "$WORK/proj10" >/dev/null
+grep -q "avh-owned: android-vuln-hunter-skills/zip-slip" "$WORK/proj10/.cursor/rules/zip-slip.mdc"
+ls "$WORK"/proj10/.cursor/rules/.avh-backups/zip-slip.mdc.* >/dev/null
+pass "没标记的同名 skill/.mdc 备份保留，不静默覆盖"
+
+# 11. --uninstall：只删 manifest 记着且带标记的，用户 skill 和备份都留。
+mkdir -p "$HOME/.claude/skills/users-own"
+echo x > "$HOME/.claude/skills/users-own/SKILL.md"
+echo "users-own" >> "$HOME/.claude/skills/.android-vuln-hunter-skills.manifest"
+"$REPO/install.sh" --uninstall --claude >/dev/null
+test ! -e "$HOME/.claude/skills/exported-components"
+test -f "$HOME/.claude/skills/users-own/SKILL.md"
+ls "$HOME"/.claude/skills/.avh-backups/exported-components.*/keep.txt >/dev/null
+"$REPO/install.sh" --uninstall --cursor "$WORK/proj10" >/dev/null
+test ! -e "$WORK/proj10/.cursor/rules/zip-slip.mdc"
+test ! -e "$WORK/proj10/.cursor/rules/.android-vuln-hunter-skills.manifest"
+ls "$WORK"/proj10/.cursor/rules/.avh-backups/zip-slip.mdc.* >/dev/null
+pass "--uninstall 只删带标记的，用户东西和备份都留"
+
+# 12. --dry-run 不落盘；install.js 的 uninstall/dry-run 同样行为。
+export HOME="$WORK/home12"; mkdir -p "$HOME"
+out="$("$REPO/install.sh" --dry-run --all)"
+case "$out" in *"[dry-run]"*) ;; *) echo "FAIL: dry-run 没打印计划"; exit 1 ;; esac
+test ! -e "$HOME/.claude"
+test ! -e "$HOME/.codex"
+"$REPO/install.sh" --dry-run --cursor "$WORK/proj12-new" >/dev/null
+test ! -e "$WORK/proj12-new"
+node "$REPO/bin/install.js" --all >/dev/null
+node "$REPO/bin/install.js" --dry-run --uninstall >/dev/null
+test -f "$HOME/.claude/skills/exported-components/SKILL.md"
+node "$REPO/bin/install.js" --uninstall --codex >/dev/null
+test ! -e "$HOME/.codex/skills/exported-components"
+test -f "$HOME/.claude/skills/exported-components/SKILL.md"
+node "$REPO/bin/install.js" --uninstall >/dev/null
+test ! -e "$HOME/.claude/skills/exported-components"
+pass "--dry-run 不落盘，install.js uninstall 行为一致"
+
+# 13. curl 下载的 tarball 验货：带符号链接成员、../ 逃逸成员都拒绝安装。
+export HOME="$WORK/home13"; mkdir -p "$HOME" "$WORK/userproj13" "$WORK/evil13/pkg"
+ln -s /etc/passwd "$WORK/evil13/pkg/link"
+tar -czf "$WORK/evil-link.tar.gz" -C "$WORK/evil13" pkg
+printf '#!/bin/sh\ncat "%s/evil-link.tar.gz"\n' "$WORK" > "$WORK/fakebin/curl"
+chmod +x "$WORK/fakebin/curl"
+cp "$REPO/install.sh" "$WORK/userproj13/install.sh"
+if (cd "$WORK/userproj13" && PATH="$WORK/fakebin:$PATH" bash install.sh --claude >/dev/null 2>&1); then
+  echo "FAIL: tarball 带符号链接成员应该拒绝"; exit 1
+fi
+test ! -e "$HOME/.claude"
+python3 - "$WORK" <<'PYEOF'
+import io, sys, tarfile
+work = sys.argv[1]
+with tarfile.open(f"{work}/evil-dotdot.tar.gz", "w:gz") as tar:
+    data = b"pwned"
+    info = tarfile.TarInfo("../evil.txt")
+    info.size = len(data)
+    tar.addfile(info, io.BytesIO(data))
+PYEOF
+printf '#!/bin/sh\ncat "%s/evil-dotdot.tar.gz"\n' "$WORK" > "$WORK/fakebin/curl"
+chmod +x "$WORK/fakebin/curl"
+if (cd "$WORK/userproj13" && PATH="$WORK/fakebin:$PATH" bash install.sh --claude >/dev/null 2>&1); then
+  echo "FAIL: tarball 带 ../ 成员应该拒绝"; exit 1
+fi
+test ! -e "$HOME/.claude"
+pass "curl tarball 成员验货：链接和 .. 逃逸都拒绝"
+
+# 14. 每个 SKILL.md 都有不可信内容一节；靶场完整且评分卡能跑。
+for f in "$REPO"/skills/*/SKILL.md; do
+  grep -q "不可信内容" "$f" || { echo "FAIL: $f 缺不可信内容一节"; exit 1; }
+done
+python3 "$REPO/lab/score.py" --check >/dev/null
+python3 - "$REPO" "$WORK" <<'PYEOF'
+import json, sys
+repo, work = sys.argv[1], sys.argv[2]
+samples = json.load(open(f"{repo}/lab/expected.json"))["samples"]
+json.dump({s["file"]: s["verdict"] for s in samples}, open(f"{work}/perfect.json", "w"))
+json.dump({s["file"]: "vuln" for s in samples}, open(f"{work}/allvuln.json", "w"))
+PYEOF
+out="$(python3 "$REPO/lab/score.py" --strict "$WORK/perfect.json")"
+case "$out" in *"抓到 13/13"*"误报 0/13"*) ;; *) echo "FAIL: 完美答卷评分不对: $out"; exit 1 ;; esac
+out="$(python3 "$REPO/lab/score.py" "$WORK/allvuln.json")"
+case "$out" in *"抓到 13/13"*"误报 13/13"*) ;; *) echo "FAIL: 全报漏洞评分不对: $out"; exit 1 ;; esac
+pass "SKILL.md 不可信内容齐全，靶场评分卡可跑"
 
 echo "全部通过"

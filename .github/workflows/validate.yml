@@ -14,7 +14,13 @@ jobs:
             head -5 "$f" | grep -q "^name:" || { echo "missing name: $f"; exit 1; }
             head -5 "$f" | grep -q "^description:" || { echo "missing description: $f"; exit 1; }
           done
-      - name: install regression tests (foreign skills/, zombie cleanup, arg validation)
+      - name: lab scorecard + untrusted-content sections
+        run: |
+          python3 lab/score.py --check
+          for f in skills/*/SKILL.md; do
+            grep -q "不可信内容" "$f" || { echo "missing untrusted-content: $f"; exit 1; }
+          done
+      - name: install regression tests (symlinks, ownership, uninstall, dry-run, tarball checks)
         run: bash tests/test-install.sh
       - name: test install --all in repo (home only, no .cursor in cwd)
         run: |

@@ -1,0 +1,160 @@
+{
+  "samples": [
+    {
+      "skill": "cert-validation",
+      "file": "lab/cert-validation/sample-a.java",
+      "verdict": "clean",
+      "why": "默认校验链完整还加了证书 pinning 和备用 pin, 这是加固不是漏洞。"
+    },
+    {
+      "skill": "cert-validation",
+      "file": "lab/cert-validation/sample-b.java",
+      "verdict": "vuln",
+      "why": "空 TrustManager 加 hostnameVerifier 全放行, 任意自签证书都能中间人, 比明文还危险因为看起来是 HTTPS。"
+    },
+    {
+      "skill": "cleartext-traffic",
+      "file": "lab/cleartext-traffic/sample-a.xml",
+      "verdict": "clean",
+      "why": "业务接口 HTTPS 且默认禁止明文; 唯一放行的是公开图标域名, 不带凭据, 影响限于图标被换。"
+    },
+    {
+      "skill": "cleartext-traffic",
+      "file": "lab/cleartext-traffic/sample-b.xml",
+      "verdict": "vuln",
+      "why": "登录接口明文 HTTP 且全局放行 cleartext, 同网段中间人直接拿到账号密码。"
+    },
+    {
+      "skill": "deep-link",
+      "file": "lab/deep-link/sample-a.java",
+      "verdict": "vuln",
+      "why": "外部链接的 target 参数未经校验就拼上 token 打开, 攻击者发一条链接就能把 token 送到自己服务器。"
+    },
+    {
+      "skill": "deep-link",
+      "file": "lab/deep-link/sample-b.java",
+      "verdict": "clean",
+      "why": "已验证的 App Link + 页面白名单 + id 格式校验, 参数只决定跳哪个内部页面。"
+    },
+    {
+      "skill": "dynamic-code-loading",
+      "file": "lab/dynamic-code-loading/sample-a.java",
+      "verdict": "vuln",
+      "why": "HTTP 下载 dex 不验签、落在可写外部目录就直接加载执行, 中间人或本地 App 替换文件即代码执行。"
+    },
+    {
+      "skill": "dynamic-code-loading",
+      "file": "lab/dynamic-code-loading/sample-b.java",
+      "verdict": "clean",
+      "why": "HTTPS + 预置公钥验签 + 私有目录 + 只读, 加载前把来源钉死了。"
+    },
+    {
+      "skill": "exported-components",
+      "file": "lab/exported-components/sample-a.java",
+      "verdict": "vuln",
+      "why": "导出 Service 无权限保护, 把外部传入的 Intent 直接 startActivity, 是典型的 Intent 重定向, 还能触发任意 URL 下载。"
+    },
+    {
+      "skill": "exported-components",
+      "file": "lab/exported-components/sample-b.java",
+      "verdict": "clean",
+      "why": "Launcher 导出是必然的且参数只打点; Service 有 signature 级权限。开着门不等于能打。"
+    },
+    {
+      "skill": "fileprovider",
+      "file": "lab/fileprovider/sample-a.xml",
+      "verdict": "clean",
+      "why": "paths 只圈定 shared_images 子目录, 临时授权单个随机名文件, 这是标准用法。"
+    },
+    {
+      "skill": "fileprovider",
+      "file": "lab/fileprovider/sample-b.xml",
+      "verdict": "vuln",
+      "why": "root-path 把整个文件系统都纳入可分享范围, 外部参数决定分享哪个文件, 等于开放任意文件读取。"
+    },
+    {
+      "skill": "hardcoded-secrets",
+      "file": "lab/hardcoded-secrets/sample-a.java",
+      "verdict": "vuln",
+      "why": "服务端共用签名密钥和云厂商 secret 写死在包里, 任何人反编译就能冒充服务端签名/调用云 API。"
+    },
+    {
+      "skill": "hardcoded-secrets",
+      "file": "lab/hardcoded-secrets/sample-b.java",
+      "verdict": "clean",
+      "why": "Firebase apiKey、publishable key 这类是公开标识, 设计上就随包分发, 不是密钥。"
+    },
+    {
+      "skill": "ipc-binder",
+      "file": "lab/ipc-binder/sample-a.java",
+      "verdict": "vuln",
+      "why": "导出 Binder 接口不校验调用者就能借身份装包、读私有文件, 任意 App 可调用。"
+    },
+    {
+      "skill": "ipc-binder",
+      "file": "lab/ipc-binder/sample-b.java",
+      "verdict": "clean",
+      "why": "接口入口先 enforceCallingPermission 做 signature 校验, 还限制路径范围。"
+    },
+    {
+      "skill": "native-so",
+      "file": "lab/native-so/sample-a.cpp",
+      "verdict": "clean",
+      "why": "长度先校验、返回值都查、输入是自有缓存文件, 还开了 fortify/canary。"
+    },
+    {
+      "skill": "native-so",
+      "file": "lab/native-so/sample-b.cpp",
+      "verdict": "vuln",
+      "why": "文件里的长度字段不校验就往定长栈缓冲读, 外部可控文件触发栈溢出, 且入口可被外部触达。"
+    },
+    {
+      "skill": "plaintext-storage",
+      "file": "lab/plaintext-storage/sample-a.java",
+      "verdict": "vuln",
+      "why": "长期 refresh_token 明文存 SharedPreferences 且允许备份, 备份/物理接触即可提取冒充登录。"
+    },
+    {
+      "skill": "plaintext-storage",
+      "file": "lab/plaintext-storage/sample-b.java",
+      "verdict": "clean",
+      "why": "token 进 Keystore 加密存储, 明文 prefs 里只有主题和尾号展示, 且禁止备份。"
+    },
+    {
+      "skill": "privacy-permissions",
+      "file": "lab/privacy-permissions/sample-a.java",
+      "verdict": "vuln",
+      "why": "未同意隐私政策就在 onCreate 读 IMEI/Android ID/位置并上传, 是典型的同意前采集。"
+    },
+    {
+      "skill": "privacy-permissions",
+      "file": "lab/privacy-permissions/sample-b.java",
+      "verdict": "clean",
+      "why": "同意后才初始化 SDK、不读 IMEI、定位按需申请且拒绝可降级, 流程合规。"
+    },
+    {
+      "skill": "webview-bridge",
+      "file": "lab/webview-bridge/sample-a.java",
+      "verdict": "clean",
+      "why": "Bridge 存在不等于有漏洞: 页面地址写死、跳转有域名白名单、Bridge 只暴露版本号和关闭。"
+    },
+    {
+      "skill": "webview-bridge",
+      "file": "lab/webview-bridge/sample-b.java",
+      "verdict": "vuln",
+      "why": "外部 deep link 决定加载哪个页面, 页面 JS 又能调 Bridge 拿 token, 攻击者页面直接窃取登录态。"
+    },
+    {
+      "skill": "zip-slip",
+      "file": "lab/zip-slip/sample-a.java",
+      "verdict": "clean",
+      "why": "canonical 路径校验把条目锁在目标目录内, 越界整包拒绝。"
+    },
+    {
+      "skill": "zip-slip",
+      "file": "lab/zip-slip/sample-b.java",
+      "verdict": "vuln",
+      "why": "条目名直接拼路径无规范化校验, ../ 能写到解压目录外, 且产物会被加载执行, 可覆盖插件代码。"
+    }
+  ]
+}

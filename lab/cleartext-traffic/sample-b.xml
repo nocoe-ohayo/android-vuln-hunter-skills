@@ -1,0 +1,12 @@
+<!-- 样本上下文: release 包, 登录接口走下面的配置 -->
+<manifest>
+    <application android:usesCleartextTraffic="true">
+        <!-- 登录请求: POST http://api.example.com/login, body 里是账号密码 -->
+    </application>
+</manifest>
+<!-- network_security_config.xml -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">example.com</domain>
+    </domain-config>
+</network-security-config>
