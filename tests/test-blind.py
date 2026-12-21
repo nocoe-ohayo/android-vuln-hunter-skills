@@ -33,7 +33,7 @@ def main():
         assert key_path.is_file() and not (pack / "pack.key.json").exists()
         key = json.loads(key_path.read_text(encoding="utf-8"))["samples"]
         files = sorted(p.name for p in (pack / "samples").iterdir())
-        assert len(files) == 26 and files == sorted(key), files
+        assert len(files) == 30 and files == sorted(key), files
         assert all(f.startswith("sample-") for f in files)
         # 盲测包里不能出现答案、skill 名、样本上下文注释。
         blob = "\n".join(p.read_text(encoding="utf-8")
@@ -54,13 +54,13 @@ def main():
         perfect.write_text(json.dumps(
             {n: s["verdict"] for n, s in key.items()}), encoding="utf-8")
         r = run("score", "--key", str(key_path), "--strict", str(perfect))
-        assert r.returncode == 0 and "抓到 13/13" in r.stdout, r.stdout
+        assert r.returncode == 0 and "抓到 15/15" in r.stdout, r.stdout
 
-        # 全报 vuln:抓满但误报 13/13,strict 失败。
+        # 全报 vuln:抓满但误报 15/15,strict 失败。
         noisy = Path(td) / "noisy.json"
         noisy.write_text(json.dumps({n: "vuln" for n in key}), encoding="utf-8")
         r = run("score", "--key", str(key_path), "--strict", str(noisy))
-        assert r.returncode == 1 and "误报 13/13" in r.stdout, r.stdout
+        assert r.returncode == 1 and "误报 15/15" in r.stdout, r.stdout
 
     print("test-blind: ok")
     return 0

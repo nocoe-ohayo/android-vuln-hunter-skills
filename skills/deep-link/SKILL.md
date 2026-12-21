@@ -127,7 +127,8 @@ A deep link is a remote entry point. The whole audit is one question:
 - **High**：参数进 WebView 任意 URL、内部敏感页面未登录直达、
   文件路径穿越
 - **Medium**：开放重定向到钓鱼页、非敏感内部页面直达
-- **Low**：scheme 可抢注但无敏感数据流经
+- **Low**：scheme 可抢注且有非敏感数据流经；无任何敏感数据
+  流经的只写建议，不占 Low 发现位（见 Pitfalls）
 
 ## Report template / 报告模板
 

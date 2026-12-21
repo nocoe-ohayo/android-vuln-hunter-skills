@@ -1,8 +1,12 @@
 {
+  "lab/auth-session/sample-a.java": "unknown",
+  "lab/auth-session/sample-b.java": "unknown",
   "lab/cert-validation/sample-a.java": "unknown",
   "lab/cert-validation/sample-b.java": "unknown",
   "lab/cleartext-traffic/sample-a.xml": "unknown",
   "lab/cleartext-traffic/sample-b.xml": "unknown",
+  "lab/crypto-misuse/sample-a.java": "unknown",
+  "lab/crypto-misuse/sample-b.java": "unknown",
   "lab/deep-link/sample-a.java": "unknown",
   "lab/deep-link/sample-b.java": "unknown",
   "lab/dynamic-code-loading/sample-a.java": "unknown",

@@ -372,4 +372,4 @@ for (const t of targets) {
 }
 if (dryRun) console.log('dry-run 结束，没动任何文件。');
 else if (uninstall) console.log('卸载完了。备份目录 .avh-backups/（如果有）没动，需要的话自己删。');
-else console.log('装完了。把 APK 丢给 Agent，说：用 exported-components 审计这个 APK，只报有证据的。');
+else console.log('装完了。把 APK 丢给 Agent，说：用 android-audit 全量审计这个 APK，只报有证据的。');

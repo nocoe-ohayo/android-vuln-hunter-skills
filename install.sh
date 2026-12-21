@@ -14,7 +14,7 @@
 #   光凭 manifest 里写了名字不足以删东西——那玩意儿谁都能伪造。
 set -euo pipefail
 
-KNOWN_SKILLS="cert-validation cleartext-traffic deep-link dynamic-code-loading exported-components fileprovider hardcoded-secrets ipc-binder native-so plaintext-storage privacy-permissions webview-bridge zip-slip"
+KNOWN_SKILLS="android-audit auth-session cert-validation cleartext-traffic crypto-misuse deep-link dynamic-code-loading exported-components fileprovider hardcoded-secrets ipc-binder native-so plaintext-storage privacy-permissions webview-bridge zip-slip"
 MANIFEST=".android-vuln-hunter-skills.manifest"
 MARKER=".avh-owned"
 OWNER_ID="android-vuln-hunter-skills"
@@ -388,7 +388,7 @@ clean_stale() {  # $1=dest $2=后缀（cursor 是 .mdc） $3=类型 home|cursor
 install_home() {  # $1=工具名 $2=dest
   local tool="$1" dest="$2" n
   if [ "$DRY_RUN" -eq 1 ]; then
-    echo "[dry-run] 会把 13 个 skill 装到 $dest（$tool）"
+    echo "[dry-run] 会把 16 个 skill 装到 $dest（$tool）"
     clean_stale "$dest" "" home
     for n in $KNOWN_SKILLS; do
       if { [ -e "$dest/$n" ] || [ -L "$dest/$n" ]; } && ! marker_ok_dir "$dest" "$n"; then
@@ -418,7 +418,7 @@ install_home() {  # $1=工具名 $2=dest
 install_cursor() {  # $1=项目目录 $2=dest
   local target="$1" dest="$2" n desc
   if [ "$DRY_RUN" -eq 1 ]; then
-    echo "[dry-run] 会把 13 条 Cursor 规则装到 $dest"
+    echo "[dry-run] 会把 16 条 Cursor 规则装到 $dest"
     clean_stale "$dest" ".mdc" cursor
     for n in $KNOWN_SKILLS; do
       if { [ -e "$dest/$n.mdc" ] || [ -L "$dest/$n.mdc" ]; } && ! marker_ok_mdc "$dest" "$n"; then
@@ -588,5 +588,5 @@ if [ "$DRY_RUN" -eq 1 ]; then
 elif [ "$UNINSTALL" -eq 1 ]; then
   echo "卸载完了。备份目录 .avh-backups/（如果有）没动，需要的话自己删。"
 else
-  echo "装完了。把 APK 丢给 Agent，说：用 exported-components 审计这个 APK，只报有证据的。"
+  echo "装完了。把 APK 丢给 Agent，说：用 android-audit 全量审计这个 APK，只报有证据的。"
 fi

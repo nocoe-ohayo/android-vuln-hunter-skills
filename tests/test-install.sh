@@ -10,8 +10,8 @@ pass() { echo "ok - $1"; }
 # 1. --all 在普通项目目录跑：只装 home，不往当前目录塞 .cursor
 export HOME="$WORK/home1"; mkdir -p "$HOME" "$WORK/proj1"
 (cd "$WORK/proj1" && "$REPO/install.sh" --all >/dev/null)
-test "$(ls "$HOME/.claude/skills" | wc -l)" -eq 13
-test "$(ls "$HOME/.codex/skills" | wc -l)" -eq 13
+test "$(ls "$HOME/.claude/skills" | wc -l)" -eq 16
+test "$(ls "$HOME/.codex/skills" | wc -l)" -eq 16
 test ! -e "$WORK/proj1/.cursor"
 pass "--all 只装 Claude+Codex，不塞当前目录"
 
@@ -31,7 +31,7 @@ printf '#!/bin/sh\ncat "%s/repo.tar.gz"\n' "$WORK" > "$WORK/fakebin/curl"
 chmod +x "$WORK/fakebin/curl"
 cp "$REPO/install.sh" "$WORK/userproj/install.sh"
 (cd "$WORK/userproj" && PATH="$WORK/fakebin:$PATH" bash install.sh --claude >/dev/null)
-test "$(ls "$HOME/.claude/skills" | wc -l)" -eq 13
+test "$(ls "$HOME/.claude/skills" | wc -l)" -eq 16
 test ! -e "$HOME/.claude/skills/my-own-skill"
 test -f "$HOME/.claude/skills/exported-components/SKILL.md"
 pass "curl 版不误装用户自己的 skills/"
@@ -69,7 +69,7 @@ pass "升级清带标记的僵尸，伪造 manifest 删不掉用户 skill"
 # 6. install.js 同样脾气：--all 不塞 .cursor，坏参数先验
 export HOME="$WORK/home6"; mkdir -p "$HOME" "$WORK/proj6"
 (cd "$WORK/proj6" && node "$REPO/bin/install.js" --all >/dev/null)
-test "$(ls "$HOME/.claude/skills" | wc -l)" -eq 13
+test "$(ls "$HOME/.claude/skills" | wc -l)" -eq 16
 test ! -e "$WORK/proj6/.cursor"
 if node "$REPO/bin/install.js" --claude --bogus >/dev/null 2>&1; then
   echo "FAIL: install.js 坏参数应该报错"; exit 1
@@ -79,7 +79,7 @@ pass "install.js --all 与坏参数行为一致"
 # 7. --cursor 快乐路径 + 显式装进仓库要报错
 mkdir -p "$WORK/proj7"
 "$REPO/install.sh" --cursor "$WORK/proj7" >/dev/null
-test "$(ls "$WORK/proj7/.cursor/rules/"*.mdc | wc -l)" -eq 13
+test "$(ls "$WORK/proj7/.cursor/rules/"*.mdc | wc -l)" -eq 16
 if (cd "$REPO" && ./install.sh --cursor >/dev/null 2>&1); then
   echo "FAIL: --cursor 装进仓库应该报错"; exit 1
 fi
@@ -220,9 +220,9 @@ json.dump({s["file"]: s["verdict"] for s in samples}, open(f"{work}/perfect.json
 json.dump({s["file"]: "vuln" for s in samples}, open(f"{work}/allvuln.json", "w"))
 PYEOF
 out="$(python3 "$REPO/lab/score.py" --strict "$WORK/perfect.json")"
-case "$out" in *"抓到 13/13"*"误报 0/13"*) ;; *) echo "FAIL: 完美答卷评分不对: $out"; exit 1 ;; esac
+case "$out" in *"抓到 15/15"*"误报 0/15"*) ;; *) echo "FAIL: 完美答卷评分不对: $out"; exit 1 ;; esac
 out="$(python3 "$REPO/lab/score.py" "$WORK/allvuln.json")"
-case "$out" in *"抓到 13/13"*"误报 13/13"*) ;; *) echo "FAIL: 全报漏洞评分不对: $out"; exit 1 ;; esac
+case "$out" in *"抓到 15/15"*"误报 15/15"*) ;; *) echo "FAIL: 全报漏洞评分不对: $out"; exit 1 ;; esac
 pass "SKILL.md 不可信内容齐全，靶场评分卡可跑"
 
 echo "全部通过"

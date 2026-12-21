@@ -60,7 +60,9 @@ the user thinks it's encrypted.
    追它覆盖的域名和数据敏感度——登录、支付接口中招才算大事。
 3. **查 pinning 实现。** 配了 `CertificatePinner` / pin-set 之后：
    - pin 的是公钥还是证书、备份 pin 有没有
-   - pin 失败是直接断开，还是 fallback 到不校验（最坑的一种）
+   - pin 失败是直接断开，还是 App 代码 catch 后重试不校验
+     （最坑的一种；平台默认是断开/正常校验，降级必须有
+     重试代码证据，不能从 pin 过期推导）
    - pin 只覆盖主域名，登录域名没覆盖等于没锁
 4. **验证。** 自己设备/模拟器 + mitmproxy：不装 CA、装用户 CA、
    用自签证书三种情况分别试，记录 App 是否放行。
@@ -87,15 +89,16 @@ the user thinks it's encrypted.
   归属写清是哪个 SDK、传什么数据，别把 SDK 的锅全算 App 头上，
   但 App 选用它也要在报告里点名。
 - **pinning 挡住了抓包 ≠ 安全。** pin 的域名之外还有接口，
-  或者 pin 失败静默降级，都要逐个域名验证，别只试首页。
+  都要逐个域名验证，别只试首页。pin-set 过期只是 pinning
+  失效、回到正常 TLS 校验，不是降级不校验，别写反。
 
 ## False-positive exclusions / 误报排除
 
 - 弱校验只在 debug 构建存在，release 已移除 → 不报
 - 自定义 TrustManager 实现完整（验链+验域名）→ 不报
 - 弱校验只覆盖公开静态资源且无凭据传输 → 降为 Low/建议
-- pinning 缺失本身一般不算漏洞（是加固建议），
-  除非目标计划明确要求或接口极敏感
+- pinning 缺失本身不算漏洞，只写加固建议（不占 Low 发现位），
+  除非目标计划明确要求或接口极敏感且计划接受此类报告
 
 ## Evidence requirements / 证据要求
 
@@ -111,10 +114,11 @@ the user thinks it's encrypted.
 最高按 Medium 写并标注待验证，Critical 只给已实测、影响明确的。
 
 - **Critical**：空校验 TrustManager 覆盖登录/支付接口，可中间人
-- **High**：HostnameVerifier 全放行；WebView SSL proceed 加载登录页；
-  pin 失败降级不校验
+- **High**：HostnameVerifier 全放行；WebView SSL proceed 加载登录页
+  （webview-bridge 主报）；App 代码 pin 失败后重试不校验
 - **Medium**：弱校验覆盖个人信息接口；信任用户 CA + 敏感域名
-- **Low**：弱校验只影响公开数据；无 pinning（建议项）
+- **Low**：弱校验只影响公开数据。无 pinning 是建议项，
+  不报 Low 发现（见误报排除）
 
 ## Report template / 报告模板
 

@@ -79,8 +79,12 @@ An `api_key` string is not automatically a leak. Three questions first:
 
 ## Android 版本矩阵 / Version notes
 
-- Firebase / 地图类 key 不是一律排除：查有没有做 API restriction 和 App（包名+签名）restriction，没限制的 key 可被盗刷配额。
-- SDK appkey 和真密钥分开：appkey 本身多为标识，定级看它能换到什么，别和模板里互相打架。
+- 公开标识的统一口径（全文以此为准）：标识本身不报；只有实证它
+  没做 API restriction / App（包名+签名）restriction、且能被
+  盗刷配额或换到数据时，才作为「限制缺失」报，定级见 Severity。
+  没查到限制状态就写待验证，不要默认已限制、也不要默认没限制。
+- SDK appkey 同理：appkey 本身是标识不报；能刷数据/广告费是
+  「限制缺失 + 可滥用」的实证结论，不是 appkey 存在的结论。
 
 ## Pitfalls / 踩坑记录
 
@@ -103,8 +107,9 @@ An `api_key` string is not automatically a leak. Three questions first:
 
 ## False-positive exclusions / 误报排除
 
-- 公开标识：SDK appkey、Firebase apiKey、OAuth client id、
-  地图/推送的 key（无配对 secret）
+- 公开标识本身：SDK appkey、Firebase apiKey、OAuth client id、
+  地图/推送的 key（无配对 secret）——除非实证无 restriction 且
+  可盗刷配额/换数据，那时报的是限制缺失，不是标识泄露
 - 示例/占位/测试值，且使用位置指向测试环境
 - 只有 Id 没有 Secret，且该服务 Id 单独无法调用
 - 已确认过期或被服务端吊销的密钥（写清确认依据）
@@ -126,8 +131,11 @@ An `api_key` string is not automatically a leak. Three questions first:
 - **Critical**：云服务完整密钥对（可读写数据/刷付费资源）、
   支付私钥、JWT 签名密钥
 - **High**：单服务管理 token、数据库凭据、能签发用户 token 的密钥
-- **Medium**：低权限 API secret、SDK appkey 泄露可刷数据/广告费
-- **Low**：只有 Id 无 Secret、测试环境密钥混入生产包
+- **Medium**：低权限 API secret；公开标识实证无 restriction 且
+  已证明可盗刷配额/刷数据（报限制缺失，不报标识本身）
+- **Low**：只有 Id 无 Secret 但实证 Id 单独可被滥用（盗刷/枚举）；
+  Id 单独什么都调不了的按误报排除，不报 Low。测试环境密钥
+  混入生产包同理看它能干什么
 
 ## Report template / 报告模板
 

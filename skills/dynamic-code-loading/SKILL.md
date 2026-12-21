@@ -98,7 +98,10 @@ execution door. Check source, signature, and storage location.
 
 - 加载包验固定公钥签名且校验失败拒绝加载 → 不报
 - 只加载 assets 内自带代码、落盘私有目录 → 不报
-- 下载走 HTTPS 且证书校验完整、URL 不可外部指定 → 降级或不报
+- 下载走 HTTPS 且证书校验完整、URL 不可外部指定 → 只能降级
+  不能排除：HTTPS 防中间人，防不住服务端被攻破/回滚/供应链
+  替换，没有签名校验仍是发现（见 Version notes）；排除必须
+  有固定公钥验签或同签名校验
 - 动态加载功能默认关闭且开启需用户明确操作 → 标注前提，降级
 
 ## Evidence requirements / 证据要求

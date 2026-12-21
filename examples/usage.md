@@ -4,10 +4,10 @@
 
 ## 全量审计
 
-> 审计这个 APK（路径 xxx.apk）。依次用 exported-components、
-> deep-link、webview-bridge、cleartext-traffic、hardcoded-secrets
-> 五个 Skill。只报有证据的，误报按各 Skill 的排除条件直接排除，
-> 最后用 templates/report.md 的骨架汇总，附已排除项。
+> 用 android-audit 全量审计这个 APK（路径 xxx.apk）。
+> 只报有证据的，误报按各专科 Skill 的排除条件直接排除，
+> 重叠发现只报一条主发现，最后用 templates/report.md 的骨架
+> 汇总，附覆盖矩阵、已排除项和 findings JSON。
 
 ## 只查一块
 

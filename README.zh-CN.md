@@ -19,7 +19,7 @@ curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-ski
 
 curl 版固定到具体 commit，不追 `main`——推了什么就执行什么太刺激。脚本下载 tarball 时也只下固定版本，解压前查成员（链接、`..` 逃逸、大小上限都拒）。维护者注：发版打 tag 后，把上面链接里的 commit 和 `install.sh` 里的 `PINNED_REF` 一起换成 tag。
 
-装完把 APK 丢给 Agent 说一句「用 exported-components 审计这个 APK，只报有证据的」就行。Cursor 规则要装进项目目录：`npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`。
+装完把 APK 丢给 Agent 说一句「用 android-audit 全量审计这个 APK，只报有证据的」就行；只查一类就点名对应专科 Skill。Cursor 规则要装进项目目录：`npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`。
 
 ## 为什么做这个 / Why
 
@@ -30,9 +30,9 @@ curl 版固定到具体 commit，不追 `main`——推了什么就执行什么�
 
 问题不在模型，在于没人把"研究员的判断标准"写给它：什么算证据、
 什么情况直接排除、严重程度怎么定、报告要长什么样。这个仓库就是把
-我自己审计时用的那套检查流程，写成 13 个 Agent Skill。每个 Skill 里
-都有真实踩过的坑、误报排除条件、证据要求和报告模板——不是提示词
-拼凑，是审计清单。
+我自己审计时用的那套检查流程，写成 16 个 Agent Skill：1 个全量
+编排（android-audit）+ 15 个专科。每个 Skill 里都有真实踩过的坑、
+误报排除条件、证据要求和报告模板——不是提示词拼凑，是审计清单。
 
 I hunt Android bugs. When I let an AI assistant look at an APK, it reports
 *everything*: every exported Activity is critical, every WebView is RCE,
@@ -42,14 +42,15 @@ false positives, and the one real bug buried in the noise.
 The model isn't the problem. Nobody wrote down the researcher's judgment:
 what counts as evidence, what to exclude on sight, how to rate severity,
 what a report should look like. This repo is my own audit workflow written
-as 13 Agent Skills — each with real pitfalls, false-positive exclusions,
-evidence requirements, and a report template. Not prompt soup. A checklist
-with teeth.
+as 16 Agent Skills — one orchestrator plus 15 specialists, each with
+real pitfalls, false-positive exclusions, evidence requirements, and
+a report template. Not prompt soup. A checklist with teeth.
 
-## 13 个 Skill / The skills
+## 16 个 Skill / The skills
 
 | Skill | 查什么 / What it audits | 一句话 / In one line |
 |---|---|---|
+| [android-audit](skills/android-audit/SKILL.md) | **全量审计（编排）** | 丢 APK 出一份去重报告：拆包、画攻击面、分诊、裁决 |
 | [exported-components](skills/exported-components/SKILL.md) | 导出组件 | 导出了 ≠ 有漏洞，先看它信不信任外部输入 |
 | [webview-bridge](skills/webview-bridge/SKILL.md) | WebView 与 JS Bridge | Bridge 危险不危险，取决于谁能加载页面 |
 | [deep-link](skills/deep-link/SKILL.md) | Deep Link / App Links | 参数没校验的 deep link 是远程入口 |
@@ -63,6 +64,8 @@ with teeth.
 | [dynamic-code-loading](skills/dynamic-code-loading/SKILL.md) | 动态代码加载 | 代码从哪来、验没验签、落在哪 |
 | [native-so](skills/native-so/SKILL.md) | Native .so 库 | 谁能调到、处理什么输入、加没加固 |
 | [privacy-permissions](skills/privacy-permissions/SKILL.md) | 隐私与权限 | 同意之前有没有偷偷读，读了发给谁 |
+| [crypto-misuse](skills/crypto-misuse/SKILL.md) | 加密误用（MASVS-CRYPTO） | 算法/模式/IV/key 一起判，ECB 不叫加密 |
+| [auth-session](skills/auth-session/SKILL.md) | 认证与会话（MASVS-AUTH） | 登出不吊销、refresh 永不过期、指纹只挡 UI |
 
 每个 Skill 统一结构：触发条件 → 审计流程 → 踩坑记录 → 误报排除 →
 证据要求 → 严重程度 → 报告模板。Agent 按这个走，输出的报告可以直接
@@ -117,11 +120,12 @@ copying folders — Claude Code reads `~/.claude/skills/`, Codex reads
 
 装好之后，把 APK（或反编译出来的源码目录）丢给 Agent，说人话就行：
 
-> 用 exported-components 和 webview-bridge 审计这个 APK，
-> 只报有证据的，误报直接排除，最后按模板出报告。
+> 用 android-audit 全量审计这个 APK，只报有证据的，
+> 误报直接排除，最后出完整报告和 findings JSON。
 
-Agent 会按 Skill 里的流程走：先列攻击面，再逐个验证输入是否可控、
-数据流到哪，最后只留下能写出 PoC 的发现。
+编排 Skill 会先拆包（jadx/apktool）、列攻击面，再把每个面路由到
+专科 Skill，逐个验证输入是否可控、数据流到哪，重叠发现只报一条，
+最后只留下能写出 PoC 的发现。只查一类时点名专科 Skill 即可。
 
 Then just talk to your agent: *"Audit this APK with exported-components
 and webview-bridge. Evidence only, exclude false positives, report in the
@@ -146,7 +150,7 @@ actually attacker-controlled, and keeps only findings it can prove.
 
 ### 已排除（误报）
 - 导出 Activity MainActivity：Launcher 入口，不信任外部参数，排除
-- 字符串 api_key：Firebase 公开标识，非真密钥，排除
+- 字符串 api_key：Firebase 公开标识，已确认有 API/应用限制，非真密钥，排除
 ```
 
 An audit ends with a submittable report like the above — including an
@@ -154,14 +158,15 @@ explicit false-positive exclusion list — not a hundred noisy findings.
 
 ## 靶场 / Lab
 
-说「只报有证据的」得能测。`lab/` 里每个 skill 配了两个样本：
+说「只报有证据的」得能测。`lab/` 里每个专科 skill（15 个，编排
+Skill 无单点样本）配了两个样本：
 一个真漏洞，一个看着像、其实没事的误报陷阱（文本/伪代码，不用真 APK）。
 把样本喂给 Agent（别让它看答案 `lab/expected.json`），结论收集成 JSON 后跑：
 
 ```bash
 python3 lab/score.py verdicts.json
 # EXAMPLE ONLY（仅为输出格式示例，不是实测结果）:
-# 评分卡: 抓到 11/13 个真漏洞, 误报 2/13 个假阳性, 未判定 0 个。
+# 评分卡: 抓到 13/15 个真漏洞, 误报 2/15 个假阳性, 未判定 0 个。
 ```
 
 漏报/误报会打出原因，正好拿来改对应 skill 的排除条件。
@@ -203,5 +208,5 @@ MIT License.
 - [MetaXray](https://github.com/nocoe-ohayo/metaxray) — 零上传图片元数据审计/清洗，浏览器本地跑，复查 100→0
 - [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — 国产 Android SDK 指纹库 + 检测 CLI，56 个 SDK
 - [APKHawk](https://github.com/nocoe-ohayo/apkhawk) — 零依赖 APK 安全扫描 CLI，30 条规则，SARIF 输出
-- **android-vuln-hunter-skills**（本仓库）— 13 个 Agent Skills，让 AI 像 Android 安全研究员一样审计 APK
+- **android-vuln-hunter-skills**（本仓库）— 16 个 Agent Skills，让 AI 像 Android 安全研究员一样审计 APK
 - [VulnTriage MCP](https://github.com/nocoe-ohayo/vulntriage-mcp) — 确定性漏洞分级 MCP 工具：评分/CVSS/查重/Jira 草稿

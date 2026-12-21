@@ -1,6 +1,18 @@
 {
   "samples": [
     {
+      "skill": "auth-session",
+      "file": "lab/auth-session/sample-a.java",
+      "verdict": "clean",
+      "why": "access token 短命、refresh 轮换、登出和改密都调服务端吊销并清本地与缓存, 生命周期完整。"
+    },
+    {
+      "skill": "auth-session",
+      "file": "lab/auth-session/sample-b.java",
+      "verdict": "vuln",
+      "why": "登出只改本地 flag, 180 天 refresh token 还留在本地且服务端未吊销, 冷启动自动登录或提取旧 token 都能继续冒充。"
+    },
+    {
       "skill": "cert-validation",
       "file": "lab/cert-validation/sample-a.java",
       "verdict": "clean",
@@ -23,6 +35,18 @@
       "file": "lab/cleartext-traffic/sample-b.xml",
       "verdict": "vuln",
       "why": "登录接口明文 HTTP 且全局放行 cleartext, 同网段中间人直接拿到账号密码。"
+    },
+    {
+      "skill": "crypto-misuse",
+      "file": "lab/crypto-misuse/sample-a.java",
+      "verdict": "vuln",
+      "why": "AES/ECB 加写死 key 加密 token JSON: 相同明文块出相同密文块, 且任何人反编译拿到 key 即可离线解密。"
+    },
+    {
+      "skill": "crypto-misuse",
+      "file": "lab/crypto-misuse/sample-b.java",
+      "verdict": "clean",
+      "why": "AES-GCM + Keystore key, 每条消息随机 nonce 随密文存储是标准做法, IV 公开不等于泄露。"
     },
     {
       "skill": "deep-link",

@@ -100,7 +100,8 @@ job is to separate open doors from exploitable ones.
 - **组件名混淆后对不上。** 反编译的类名可能是 a.b.c，manifest 里是
   全名。先建映射表再追数据流，不然会追到别的类身上去。
 - **别只看 manifest。** 动态注册的 Receiver（`registerReceiver`）
-  不在 manifest 里，Android 13+ 还要看 `RECEIVER_EXPORTED` 标志。
+  不在 manifest 里；targetSdk ≥ 34 在 Android 14+ 动态注册非系统
+  广播必须显式写 `RECEIVER_EXPORTED`/`RECEIVER_NOT_EXPORTED`，看它写的是哪个。
   代码里 grep 一遍，别漏。
 
 ## False-positive exclusions / 误报排除
@@ -108,7 +109,9 @@ job is to separate open doors from exploitable ones.
 以下情况直接排除，不要报（除非有额外证据推翻）：
 
 - Launcher Activity 且不处理外部参数
-- 只监听系统保护广播的 Receiver
+- 只监听系统保护广播的 Receiver，且 exported=false（动态注册
+  为 RECEIVER_NOT_EXPORTED）或有 signature 级权限——exported=true
+  时攻击者可用显式 Intent 直达，不适用本条排除，见 Pitfalls
 - 导出但有 signature 级权限保护，且权限定义在本 App 内
 - 组件读外部输入但只用于展示（setText 之类），不流向危险 sink
 - Provider 导出但只暴露公开数据（如壁纸、公开配置），且 openFile

@@ -142,3 +142,10 @@ Storing things locally isn't the bug — storing *what*, readable by
 token 用 Keystore 加密存储；
 关闭 allowBackup 或在备份规则中排除凭据文件。
 ```
+
+## 与相邻 Skill 的裁决 / Overlap
+
+同一处代码只报一条主发现：存哪、谁能读、备份能不能带走归
+本 skill；加密算法/模式/key 管理归 crypto-misuse；token 的
+签发/刷新/登出吊销归 auth-session；包里的真密钥归
+hardcoded-secrets。

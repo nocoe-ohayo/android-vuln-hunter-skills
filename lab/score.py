@@ -28,9 +28,13 @@ def load_expected():
 
 
 def check(samples):
-    """靶场自检: 13 个 skill 各一真一假, 文件都在, 没有野样本。"""
+    """靶场自检: 15 个专科 skill 各一真一假, 文件都在, 没有野样本。
+
+    android-audit 是编排元 skill, 没有单点样本, 不进靶场。
+    """
     problems = []
-    skills = sorted(p.name for p in (ROOT / "skills").iterdir() if p.is_dir())
+    skills = sorted(p.name for p in (ROOT / "skills").iterdir()
+                    if p.is_dir() and p.name != "android-audit")
     by_skill = {}
     for s in samples:
         by_skill.setdefault(s["skill"], []).append(s)

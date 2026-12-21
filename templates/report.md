@@ -1,6 +1,6 @@
 # 通用报告模板 / Shared report template
 
-13 个 Skill 各有自己的模板，这个是全量审计时汇总用的骨架。
+15 个专科 Skill 各有自己的模板，这个是 android-audit 全量审计时汇总用的骨架。
 单个发现的写法以对应 Skill 的模板为准。
 
 ```markdown
@@ -9,7 +9,7 @@
 - **Package**: com.example.app
 - **Version**: 1.2.3 (versionCode 123)
 - **targetSdk / minSdk**: 34 / 24
-- **审计范围**: 导出组件 / WebView / Deep Link / 明文流量 / 硬编码密钥
+- **审计范围**: 见覆盖矩阵（15 个专科逐个标已查/不适用/未查）
 - **授权范围**: [自己的 App / 赏金计划名+范围]，测试账号，无状态变更 PoC
 - **方法**: 静态分析 + 本地验证（自己的设备/模拟器），未触碰生产服务
 - **验证身份**: 普通 App / adb shell（shell 结果不等于普通 App 可利用）
@@ -21,10 +21,16 @@
 - WebView: X 处（Y 处 URL 来源可控）
 - 第三方 SDK: （可用 cn-sdk-atlas 扫描结果贴表）
 
+## 覆盖矩阵
+| Skill | 状态 | 说明 |
+|---|---|---|
+| exported-components | 已查 | ... |
+| native-so | 不适用/未查 | 理由 |
+
 ## 发现汇总
-| # | 标题 | Severity | Skill |
-|---|---|---|---|
-| 1 | ... | High | exported-components |
+| # | 标题 | Severity | 主报 Skill | 状态 |
+|---|---|---|---|---|
+| F-001 | ... | High | exported-components | confirmed |
 
 ## 发现详情
 （逐条按对应 Skill 的报告模板写：证据、PoC、影响、修复建议）

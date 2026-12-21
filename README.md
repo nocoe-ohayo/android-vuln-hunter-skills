@@ -18,7 +18,7 @@ curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-ski
 
 The curl version is pinned to a specific commit instead of tracking `main` — executing whatever happens to be pushed is a bit too exciting. The script also downloads the tarball at that pinned version only, and checks its members before extracting (links, `..` escapes, and oversized entries are all rejected). Maintainer note: after tagging a release, update the commit in the link above and `PINNED_REF` in `install.sh` to the tag, together.
 
-Once installed, hand the agent an APK and say something like "audit this APK with exported-components, evidence only". Cursor rules have to go into a project directory: `npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`.
+Once installed, hand the agent an APK and say something like "audit this APK with android-audit, evidence only" for a full audit, or name a specialist skill for one category. Cursor rules have to go into a project directory: `npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`.
 
 ## Why
 
@@ -30,14 +30,16 @@ false positives, and the one real bug buried in the noise.
 The model isn't the problem. Nobody wrote down the researcher's judgment:
 what counts as evidence, what to exclude on sight, how to rate severity,
 what a report should look like. This repo is my own audit workflow written
-as 13 Agent Skills — each with real pitfalls, false-positive exclusions,
-evidence requirements, and a report template. Not prompt soup. A checklist
-with teeth.
+as 16 Agent Skills — one orchestrator (`android-audit`) that runs a
+full audit end to end, plus 15 specialist skills, each with real
+pitfalls, false-positive exclusions, evidence requirements, and a
+report template. Not prompt soup. A checklist with teeth.
 
 ## The skills
 
 | Skill | What it audits | In one line |
 |---|---|---|
+| [android-audit](skills/android-audit/SKILL.md) | **Full audit (orchestrator)** | Drop an APK, get one deduplicated report: decompile, map, route, adjudicate |
 | [exported-components](skills/exported-components/SKILL.md) | Exported components | Exported does not mean vulnerable — first check whether it trusts external input |
 | [webview-bridge](skills/webview-bridge/SKILL.md) | WebView and JS bridges | Whether a bridge is dangerous depends on who can load the page |
 | [deep-link](skills/deep-link/SKILL.md) | Deep links / App Links | A deep link with unvalidated parameters is a remote entry point |
@@ -51,6 +53,8 @@ with teeth.
 | [dynamic-code-loading](skills/dynamic-code-loading/SKILL.md) | Dynamic code loading | Where the code comes from, whether its signature is checked, and where it lands |
 | [native-so](skills/native-so/SKILL.md) | Native .so libraries | Who can reach it, what input it handles, and whether it is hardened |
 | [privacy-permissions](skills/privacy-permissions/SKILL.md) | Privacy and permissions | Does it quietly read data before consent, and who does it send it to |
+| [crypto-misuse](skills/crypto-misuse/SKILL.md) | Cryptographic misuse (MASVS-CRYPTO) | Algorithm, mode, IV and key lifecycle judged together — ECB is not encryption |
+| [auth-session](skills/auth-session/SKILL.md) | Auth and session lifecycle (MASVS-AUTH) | Logout that never revokes and refresh tokens that never expire |
 
 Every skill follows the same shape: when to use → audit workflow →
 pitfalls → false-positive exclusions → evidence requirements → severity
@@ -91,10 +95,13 @@ Manual install works too — it is just copying folders out of `skills/`:
 
 Once installed, hand the agent an APK (or a decompiled source tree) and talk to it normally:
 
-> Audit this APK with exported-components and webview-bridge.
-> Evidence only, exclude false positives, and use the report template at the end.
+> Audit this APK with android-audit. Evidence only, exclude false
+> positives, and give me the full report plus findings JSON.
 
-The agent follows the workflow in the skill: map the attack surface first, then verify one by one whether input is actually controllable and where the data flows, and keep only findings it can write a PoC for.
+The orchestrator decompiles (jadx/apktool), maps the attack surface,
+routes each surface to the specialist skills, adjudicates overlaps so
+one root cause is reported once, and assembles the report. For a
+single category, name that skill instead (e.g. webview-bridge).
 
 ## Example output
 
@@ -113,7 +120,7 @@ the backup rules do not exclude this file (only conclude this after actually tes
 
 ### Excluded (false positives)
 - Exported Activity MainActivity: launcher entry point, does not trust external parameters, excluded
-- String api_key: a public Firebase identifier, not a real secret, excluded
+- String api_key: a public Firebase identifier with API/app restrictions confirmed, not a real secret, excluded
 ```
 
 An audit ends with a submittable report like the above — including an
@@ -121,14 +128,14 @@ explicit false-positive exclusion list — not a hundred noisy findings.
 
 ## Lab
 
-"Evidence only" should be testable. In `lab/`, every skill comes with two samples:
+"Evidence only" should be testable. In `lab/`, every specialist skill (15 of them; the orchestrator has no single-point sample) comes with two samples:
 one real vulnerability, and one false-positive trap that looks like one but is not (text/pseudocode, no real APK needed).
 Feed the samples to an agent (without letting it see the answers in `lab/expected.json`), collect its verdicts as JSON, then run:
 
 ```bash
 python3 lab/score.py verdicts.json
 # EXAMPLE ONLY (illustrative output format, not a measured result):
-# Scorecard: caught 11/13 real vulnerabilities, 2/13 false positives, 0 undecided.
+# Scorecard: caught 13/15 real vulnerabilities, 2/15 false positives, 0 undecided.
 ```
 
 Misses and false positives print their reasons, which is exactly what you need to fix the matching skill's exclusion conditions.
@@ -166,5 +173,5 @@ MIT License.
 - [MetaXray](https://github.com/nocoe-ohayo/metaxray) — zero-upload image metadata audit/cleanup, runs locally in the browser, recheck 100→0
 - [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — Chinese Android SDK fingerprint database + detection CLI, 56 SDKs
 - [APKHawk](https://github.com/nocoe-ohayo/apkhawk) — zero-dependency APK security scanning CLI, 30 rules, SARIF output
-- **android-vuln-hunter-skills** (this repo) — 13 Agent Skills that teach an AI to audit an APK like an Android security researcher
+- **android-vuln-hunter-skills** (this repo) — 16 Agent Skills that teach an AI to audit an APK like an Android security researcher
 - [VulnTriage MCP](https://github.com/nocoe-ohayo/vulntriage-mcp) — deterministic vulnerability triage MCP tool: scoring / CVSS / dedup / Jira drafts

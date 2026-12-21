@@ -1,6 +1,6 @@
 ---
 name: cleartext-traffic
-description: Audit Android network security config, cleartext HTTP usage, and TLS certificate validation in an APK or decompiled source. Use when asked to check cleartext traffic, MITM exposure, certificate pinning, or trust manager issues. Distinguishes config flags from actual sensitive data over HTTP.
+description: Audit Android network security config and cleartext HTTP usage in an APK or decompiled source. Use when asked to check cleartext traffic, usesCleartextTraffic, network security config, or MITM exposure over HTTP. Distinguishes config flags from actual sensitive data over HTTP; TrustManager/hostname/pinning implementation belongs to cert-validation.
 ---
 
 # Cleartext & TLS Audit / 明文流量与证书校验审计
@@ -59,11 +59,11 @@ The flag is the beginning of the story, not the finding. Answer this:
    - 有没有 pin-set（证书锁定），pin 的是主域名还是摆设
 2. **再看代码层，别停在配置。**
    - grep `http://` 硬编码地址，逐个看传什么数据
-   - 自定义 TrustManager：`checkServerTrusted` 空实现 =
-     证书校验不存在，这是比 cleartext 更严重的发现
-   - HostnameVerifier 返回 true 的同理
-   - OkHttp 的 `certificatePinner` 配了没有、pin 错了会不会降级
-   - WebView 的 `onReceivedSslError` proceed（联动 webview-bridge）
+   - 自定义 TrustManager / HostnameVerifier / pinning 实现
+     不在本 skill 定级：发现信号就转 cert-validation 主报，
+     本 skill 只交叉引用，避免同一弱校验报两条
+   - WebView 的 `onReceivedSslError` proceed 转 webview-bridge
+     主报（页面语境），cert-validation 交叉引用
 3. **给每条弱通道标数据敏感度：**
    - 登录凭据、token、支付信息走明文/弱校验 → 高危起步
    - 个人信息（手机号、位置、设备标识）→ 中高
@@ -91,9 +91,13 @@ The flag is the beginning of the story, not the finding. Answer this:
 - **信任用户 CA 是 release 包的常见事故。** 开发时为了抓包加的
   `<certificates src="user"/>`，打包时忘了去掉。这一条单独就值得报，
   因为它让任何能装证书的人（企业 MDM、恶意描述文件）都能中间人。
-- **Pin 了但 pin 的是错的。** pin-set 里写的是过期证书或测试环境
-  域名，线上请求全部走 fallback 不校验——看着有锁定，其实没有。
-  有条件验证就验证，别只看配置存在。
+- **Pin 了但 pin 的是错的。** 先分清平台默认和 App 代码：NSC
+  pin-set 过期后只是 pinning 不再生效，正常 TLS 链+域名校验
+  照常做，不会 fallback 到不校验；OkHttp CertificatePinner
+  不匹配是直接断开。真正的「pin 失败降级」只发生在 App 代码
+  自己 catch 失败后重试不校验连接时——那要拿重试代码当证据，
+  转 cert-validation 主报。pin 写错/过期本身是可用性与加固
+  失效问题，别写成中间人漏洞。
 - **HTTP 跳转 HTTPS 不等于安全。** 第一个请求是明文的，
   中间人可以在跳转前就注入内容或窃取请求头里的 token。
 
@@ -101,7 +105,7 @@ The flag is the beginning of the story, not the finding. Answer this:
 
 - cleartext 开启但所有实际请求都是 HTTPS，HTTP 只出现在注释/
   测试代码/无害的公开资源 → 降为建议，不报漏洞
-- 明文通道只传公开数据且无凭据、无个人信息 → 低或不报
+- 明文通道只传公开数据且无凭据、无个人信息 → 建议项，不报漏洞
 - 调试配置只在 debug 包存在，release 包已移除 → 不报
   （先确认审的是 release）
 - SDK 的 HTTP 回传只含匿名统计且厂商已声明 → 标注归属，降级
@@ -123,7 +127,8 @@ The flag is the beginning of the story, not the finding. Answer this:
 - **High**：个人信息明文传输；信任用户 CA + 敏感接口；
   SSL proceed 加载登录态页面
 - **Medium**：非敏感个人信息明文；个别域名 cleartext 传业务数据
-- **Low**：公开数据明文、配置不规范但无敏感数据流
+- **Low**：配置不规范但数据面有限；纯公开数据明文只写建议，
+  不占 Low 发现位
 
 ## Report template / 报告模板
 
