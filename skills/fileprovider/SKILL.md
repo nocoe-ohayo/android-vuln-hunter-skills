@@ -90,9 +90,10 @@ the API call.
   `FLAG_GRANT_WRITE_URI_PERMISSION`，其实只读就够。能写
   共享文件 = 能篡改下次被读的内容，拍照回传场景尤其。
 - **external 目录的"私有"错觉。** `getExternalFilesDir` 里的
-  文件其他 App 在旧版本/有存储权限时能直接读，FileProvider
-  圈不圈它区别不大；敏感文件放这儿本身就是问题，
-  联动 plaintext-storage 看。
+  文件在旧版本/有存储权限时其他 App 能直接读；但分区存储后
+  Android/data/<pkg>/ 别人读不了，这时 FileProvider 的 grant
+  反而是唯一的门，圈多大、授权给谁就很要紧。敏感文件放共享
+  外部目录本身是问题，联动 plaintext-storage 看。
 - **自定义 ContentProvider 冒充 FileProvider。** 自己写的
   provider 在 `openFile` 里直接 `new File(uri.getPath())`
   不做校验的，穿越一打一个准，比官方实现危险得多。
@@ -130,7 +131,7 @@ the API call.
 ```markdown
 ## FileProvider 配置过宽，可读取 [敏感文件]
 
-- **Severity**: High / Medium / Low
+- **Severity**: Critical / High / Medium / Low
 - **Config**: `res/xml/file_paths.xml` 中 `files-path path="."`
 - **Code**: `ShareUtil.java:44` 生成 URI 并带读授权发出
 

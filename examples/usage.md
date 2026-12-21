@@ -6,7 +6,7 @@
 
 > 用 android-audit 全量审计这个 APK（路径 xxx.apk）。
 > 只报有证据的，误报按各专科 Skill 的排除条件直接排除，
-> 重叠发现只报一条主发现，最后用 templates/report.md 的骨架
+> 重叠发现只报一条主发现，最后用 android-audit 自带的报告骨架
 > 汇总，附覆盖矩阵、已排除项和 findings JSON。
 
 ## 只查一块

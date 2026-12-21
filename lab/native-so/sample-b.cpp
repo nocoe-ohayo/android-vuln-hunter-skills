@@ -4,8 +4,9 @@ extern "C" JNIEXPORT jint JNICALL
 Java_com_example_Parser_parse(JNIEnv* env, jobject thiz, jstring path) {
     const char* p = env->GetStringUTFChars(path, nullptr);
     FILE* f = fopen(p, "rb");
+    if (!f) { env->ReleaseStringUTFChars(path, p); return -1; }
     char header[64];
-    uint32_t len;
+    uint32_t len = 0;
     fread(&len, 4, 1, f);            // 长度由文件内容决定
     fread(header, 1, len, f);        // 没查 len 就往 64 字节栈缓冲里读
     fclose(f);

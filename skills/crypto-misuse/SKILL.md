@@ -166,7 +166,7 @@ key location, and what data is actually being protected — together.
 ```markdown
 ## [数据] 使用 [算法/模式] 加密，[具体缺陷] 可导致 [后果]
 
-- **Severity**: High / Medium / Low
+- **Severity**: Critical / High / Medium / Low
 - **Code**: `CryptoUtil.java:41` Cipher.getInstance("AES/ECB/PKCS5Padding")
 - **Key**: 写死在 `CryptoUtil.java:23`（已脱敏），全用户共用
 - **Data**: 登录 token 加密后存 shared_prefs/session.xml

@@ -14,6 +14,12 @@
 写的时候请保持人话：具体、带例子、说明理由。不要写
 "应确保安全性"这种正确的废话。
 
+两个容易忘的：改了任何 `SKILL.md`，要同步更新 `install.sh` 里
+`SKILL_HASHES` 的指纹（`sha256sum` 抄过去就行，测试会提醒）；
+发版时 README 的 curl 链接和 `install.sh` 的 `PINNED_REF` 一起
+换新 tag，并给那个 commit 打同名 tag 推上去，少一步 curl 版
+要么 404 要么装到旧版。
+
 The most valuable contributions are real pitfalls and corrected
 false-positive exclusions. New skills must follow the existing
 structure — a skill without pitfalls and exclusions is just a prompt,

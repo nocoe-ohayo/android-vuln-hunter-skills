@@ -44,7 +44,8 @@ The flag is the beginning of the story, not the finding. Answer this:
 
 ## When to use / 触发条件
 
-- 审计明文流量、network security config、证书校验、证书锁定
+- 审计明文流量、network security config（证书校验/锁定本身
+  归 cert-validation，本 skill 只管明文通道）
 - 怀疑中间人攻击、抓包能看到敏感数据
 - App 里有 HTTP 接口、WebView 加载 HTTP 页面、SDK 回传走 HTTP
 
@@ -113,7 +114,8 @@ The flag is the beginning of the story, not the finding. Answer this:
 ## Evidence requirements / 证据要求
 
 1. 配置证据：manifest / network config 片段
-2. 代码证据：HTTP URL 或弱校验 TrustManager 的位置和实现
+2. 代码证据：HTTP URL 的构造与发送位置（弱校验 TrustManager
+   是 cert-validation 的证据，别在这儿重复报）
 3. 数据证据：这条通道传什么（参数名、数据敏感度），抓包截图优先
 4. 影响范围：哪些接口/域名受影响，是全局还是个别域名
 
@@ -123,9 +125,10 @@ The flag is the beginning of the story, not the finding. Answer this:
 （普通 App / adb shell）。前提越苛刻等级越往下压；没实测的发现
 最高按 Medium 写并标注待验证，Critical 只给已实测、影响明确的。
 
-- **Critical**：凭据/token 走明文或空校验 TrustManager 且可中间人
-- **High**：个人信息明文传输；信任用户 CA + 敏感接口；
-  SSL proceed 加载登录态页面
+- **Critical**：凭据/token 走明文 HTTP 且可中间人（空校验
+  TrustManager 那条归 cert-validation 定级，这里只交叉引用）
+- **High**：个人信息明文传输；信任用户 CA + 敏感接口
+  （SSL proceed 归 webview-bridge 主报）
 - **Medium**：非敏感个人信息明文；个别域名 cleartext 传业务数据
 - **Low**：配置不规范但数据面有限；纯公开数据明文只写建议，
   不占 Low 发现位
@@ -138,7 +141,7 @@ The flag is the beginning of the story, not the finding. Answer this:
 ```markdown
 ## [接口/域名] 明文传输 [敏感数据]
 
-- **Severity**: High / Medium / Low
+- **Severity**: Critical / High / Medium / Low
 - **Config**: usesCleartextTraffic=true（AndroidManifest.xml）
 - **Endpoint**: http://api.example.com/login
 

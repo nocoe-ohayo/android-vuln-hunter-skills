@@ -20,11 +20,41 @@ MARKER=".avh-owned"
 OWNER_ID="android-vuln-hunter-skills"
 CALLER_PWD="${AVH_CALLER_PWD:-$PWD}"  # 先记下调用者在哪，cd 之后 OLDPWD 不可靠
 
-# curl 一行版下载的版本固定到具体 commit，不追 main——main 上推了什么
-# 就执行什么，太刺激了。发版时把这里和 README 里的 curl 链接一起换成
-# 新 tag（或新 commit）。想再加一层校验的，设 AVH_TARBALL_SHA256=<哈希>
-# 会在解压前比对 tarball 的 SHA-256。
-PINNED_REF="0cd8c3b8caf080199c04797b852a98c3562fae73"
+# curl 一行版固定到 tag，不追 main——main 上推了什么就执行什么，
+# 太刺激了。为啥用 tag 不用 commit 哈希：脚本没法把自己所在的
+# commit 写进自己（写进去那一刻哈希就变了），钉 commit 必然是
+# 脚本钉 A、tarball 钉 A 的爹，两级漂移，装到的永远是上一版
+# （之前就这么装出过 13 个 skill，README 还写着 16 个）。tag 名
+# 可以提前定好：README 的 curl 链接和这里写同一个 tag，发版时
+# 给那个 commit 打上同名 tag 推上去，两边就严丝合缝。
+# 想再加一层校验的，设 AVH_TARBALL_SHA256=<哈希> 会在解压前比对。
+PINNED_REF="v1.0.0"
+
+# 身边 skills/ 的内容指纹。只查 frontmatter 的 name: 行太弱了，
+# 谁都能照着抄 16 行假的出来，curl 版在别人项目目录里一跑就把
+# 假 skill 装进 ~/.claude 还报成功。所以逐文件对 SHA-256。
+# 代价：改了任何 SKILL.md 都得更新这里，不然本地跑会当成
+# 「不是我们的」跑去下载。tests 里有一条专门查这个，忘了更新
+# 测试会喊。重新生成就对每个文件跑 sha256sum 抄过来，没啥花活。
+SKILL_HASHES="
+skills/android-audit/SKILL.md ad394db0cc8f98e8dce31ea7f86fb1f4e6a6f366886102a3fcdd6a4b158312bc
+skills/auth-session/SKILL.md 260f0e293c741f90eac0632ecfaab2cc183bd1f395028c7332a1637e35091033
+skills/cert-validation/SKILL.md 919bf3fbba3f5e8a2ca146b7211cec77f80a09ba48401de48e4ccb4991b22315
+skills/cleartext-traffic/SKILL.md 9a3ea0065fcbfd5b8515ac13bc6548480fa313ed7736248108eec127ab79643f
+skills/crypto-misuse/SKILL.md fff84e60434c73df4aa3fdc3a02558435fb459ae4123b19d71b277a1412b43ba
+skills/deep-link/SKILL.md b35fedeae5cdd3d5b2785d4618785fc303344d6b4ca4ab19d8661a9822ed761f
+skills/dynamic-code-loading/SKILL.md 866c4ae18a62bc25692b4b998b6c10341e9f1a52de493bc101f9c40b7e0c665f
+skills/exported-components/SKILL.md 0be722cde4861d9df3f6e534a0201c424b90235b4254c12577f0b3916965f613
+skills/fileprovider/SKILL.md eefbb07abbdd3896e4ffa7a7ed64f45d93e98d69481e37a7fb233c133e9c20f3
+skills/hardcoded-secrets/SKILL.md c053135cb4b2e59df98935fd1991953c8b22137529c710d8402b8b8872a1199c
+skills/ipc-binder/SKILL.md 16f38139ef3e3c0fd1087665e72f25fa551f6e8ccecd156ff277dd2ccbe13e0a
+skills/native-so/SKILL.md bf524c17863b0329c0f9dc588a79ed4f93792aa92bbb7c399097a8b41c99dc27
+skills/plaintext-storage/SKILL.md 7fedbb19ec0a73c3e621f8e1d1d7846cad4bc4e90ce644f186c5fe83b477cfc0
+skills/privacy-permissions/SKILL.md b234212d689ca194b7aad1bc302c627578ff16e7094432a3e8c8bce54f8ceddd
+skills/webview-bridge/SKILL.md aace76a3d8e43f5b0e16370c9363a10b44a5af550fe9e4d2fd21c1e41d25020a
+skills/zip-slip/SKILL.md 667993b1fda9d7d194bbe6bfc9a967f0574fb2a79aa067e463fc5b67cd8452a3
+skills/android-audit/templates/report.md 2a5ca22f7601fcec9247c51c0aafff1d9bd3f9d7c1b3552ccad16eb85f9e9756
+"
 MAX_DOWNLOAD_BYTES=20971520   # 20MB，仓库本体远小于这个
 MAX_UNPACKED_BYTES=52428800   # 解压后 50MB，防 gzip 炸弹
 MAX_TAR_MEMBERS=500
@@ -91,15 +121,30 @@ fi
 
 cd "$(dirname "$0")" 2>/dev/null || true
 
-# 身边的 skills/ 是不是本仓库的？逐个查已知 skill 的 SKILL.md 特征
-# （文件在、且 frontmatter name 对得上）。只看目录名不够——用户项目里
-# 恰好有个自己的 skills/ 时，curl 一行版会把人家的东西装进 ~/.claude
-# 还报成功，那是最坑的假成功。
+sha256_of() {  # 没工具就返回空，调用方按「对不上」处理，宁可去下载
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" 2>/dev/null | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" 2>/dev/null | awk '{print $1}'
+  fi
+}
+
+# 身边的 skills/ 是不是本仓库的？逐文件对内容哈希（见 SKILL_HASHES
+# 那段为啥）。name: 行也顺手查一下，哈希对了它本来就对，纯属便宜。
+# 用户项目里恰好有个自己的 skills/、甚至照着抄了 name 行的，
+# 哈希对不上就去下载正版，绝不把人家的/伪造的装进去报成功。
 is_our_skills() {
-  local n
+  local n path want
   for n in $KNOWN_SKILLS; do
     [ -f "skills/$n/SKILL.md" ] || return 1
     grep -q "^name: $n\$" "skills/$n/SKILL.md" || return 1
+  done
+  # shellcheck disable=SC2086  # SKILL_HASHES 就是要按词拆
+  set -- $SKILL_HASHES
+  while [ $# -ge 2 ]; do
+    path="$1"; want="$2"; shift 2
+    [ -f "$path" ] || return 1
+    [ "$(sha256_of "$path")" = "$want" ] || return 1
   done
   return 0
 }
@@ -189,7 +234,7 @@ if ! is_our_skills; then
   rm -f "$TMP/pkg.tar.gz"
   # 解出来的东西再验一遍指纹，别下载对了、内容却不是我们的
   (cd "$TMP" && is_our_skills) || {
-    echo "✗ 下载下来的包里没有预期的 skills/，停。" >&2; exit 1; }
+    echo "✗ 下载下来的包内容指纹对不上（或本机没有 sha256sum/shasum 没法验），停。" >&2; exit 1; }
   AVH_CALLER_PWD="$CALLER_PWD" bash "$TMP/install.sh" "$@"
   exit $?
 fi
@@ -234,11 +279,12 @@ write_manifest() {  # $1=dest，名单从 stdin 读
   { echo "# $OWNER_ID manifest v1"; cat; } > "$dest/$MANIFEST"
 }
 
-# 没标记的同名东西挪进 .avh-backups/，不删。挪完把新位置告诉用户。
-backup_move() {  # $1=源路径 $2=dest $3=备份名
-  local src="$1" dest="$2" base="$3" ts target i=1
+# 挪进 .avh-backups/ 备份，不删。没标记的、带标记但被用户改过的、
+# 升级要清的旧 skill，都走这儿。挪完把新位置告诉用户。
+backup_move() {  # $1=源 $2=dest $3=备份名 $4=为啥挪（可选）
+  local src="$1" dest="$2" base="$3" why="${4:-没有我们的标记}" ts target i=1
   if [ "$DRY_RUN" -eq 1 ]; then
-    echo "[dry-run] $src 没有我们的标记，会挪到 $dest/.avh-backups/$base.<时间戳> 备份（不删）"
+    echo "[dry-run] $src（$why），会挪到 $dest/.avh-backups/$base.<时间戳> 备份（不删）"
     return 0
   fi
   mkdir -p "$dest/.avh-backups"
@@ -249,7 +295,7 @@ backup_move() {  # $1=源路径 $2=dest $3=备份名
     i=$((i + 1))
   done
   mv "$src" "$target"
-  echo "⚠ $src 不是我们装的（没有所有权标记），已挪到 $target，没删。确认没用了再自己删。"
+  echo "⚠ $src（$why），已挪到 $target，没删。确认没用了再自己删。"
 }
 
 # ---- 预检：所有目标都查完才动手，免得装一半才发现问题 ----
@@ -349,7 +395,7 @@ normalize_lexical() {
 }
 
 resolve_target() {
-  local p="$1" cur rest=""
+  local p="$1" cur rest="" real
   case "$p" in /*) ;; *) p="$CALLER_PWD/$p" ;; esac
   p="$(normalize_lexical "$p")"
   cur="$p"
@@ -357,13 +403,23 @@ resolve_target() {
     rest="/$(basename "$cur")$rest"
     cur="$(dirname "$cur")"
   done
-  printf '%s%s' "$(cd "$cur" 2>/dev/null && pwd -P)" "$rest"
+  # cur 存在但不是目录（比如 --cursor 指到一个文件）时 cd 会失败，
+  # 以前这里拼出空字符串，后面 dest 就变成 /.cursor/rules，往根
+  # 目录写删。解析不出来就老老实实返回空，调用方预检拦下。
+  real="$(cd "$cur" 2>/dev/null && pwd -P)" || real=""
+  [ -n "$real" ] || return 0
+  if [ "$real" = "/" ]; then
+    printf '/%s' "${rest#/}"
+  else
+    printf '%s%s' "$real" "$rest"
+  fi
 }
 
 # ---- 安装 ----
 
-# 升级清理：manifest 里记着、这次名单里没有的旧 skill，只有带标记的
-# 才删；没标记的（可能是伪造 manifest 想借我们的手删同级目录）留着并提醒。
+# 升级清理：manifest 里记着、这次名单里没有的旧 skill，带标记的
+# 挪去备份（以前直接 rm，用户在里面改过东西就没了）；没标记的
+# （可能是伪造 manifest 想借我们的手删同级目录）留着并提醒。
 clean_stale() {  # $1=dest $2=后缀（cursor 是 .mdc） $3=类型 home|cursor
   local dest="$1" suffix="${2:-}" kind="$3" old seen=""
   for old in $(manifest_entries "$dest"); do
@@ -373,16 +429,17 @@ clean_stale() {  # $1=dest $2=后缀（cursor 是 .mdc） $3=类型 home|cursor
     [ -e "$dest/$old$suffix" ] || [ -L "$dest/$old$suffix" ] || continue
     if { [ "$kind" = home ] && marker_ok_dir "$dest" "$old"; } ||
        { [ "$kind" = cursor ] && marker_ok_mdc "$dest" "$old"; }; then
-      if [ "$DRY_RUN" -eq 1 ]; then
-        echo "[dry-run] 会删掉旧版残留 $dest/$old$suffix（带我们的标记）"
-      else
-        rm -rf "$dest/$old$suffix"
-        echo "  清掉旧版残留 $old$suffix"
-      fi
+      backup_move "$dest/$old$suffix" "$dest" "$old$suffix" "旧版残留，升级清理"
     else
       echo "⚠ manifest 里记着 $old，但 $dest/$old$suffix 没有我们的标记，不删，留着你自己确认。"
     fi
   done
+}
+
+# 装好的 skill 目录和源头一模一样吗（标记文件不算）？一样才敢直接
+# rm 换新；用户改过任何文件就走备份，别把人家的改动一把删了。
+same_as_source() {  # $1=skill名 $2=已装目录
+  diff -rq -x "$MARKER" "$SKILLS_DIR/$1" "$2" >/dev/null 2>&1
 }
 
 install_home() {  # $1=工具名 $2=dest
@@ -391,8 +448,12 @@ install_home() {  # $1=工具名 $2=dest
     echo "[dry-run] 会把 16 个 skill 装到 $dest（$tool）"
     clean_stale "$dest" "" home
     for n in $KNOWN_SKILLS; do
-      if { [ -e "$dest/$n" ] || [ -L "$dest/$n" ]; } && ! marker_ok_dir "$dest" "$n"; then
-        backup_move "$dest/$n" "$dest" "$n"
+      if [ -e "$dest/$n" ] || [ -L "$dest/$n" ]; then
+        if ! marker_ok_dir "$dest" "$n"; then
+          backup_move "$dest/$n" "$dest" "$n"
+        elif ! same_as_source "$n" "$dest/$n"; then
+          backup_move "$dest/$n" "$dest" "$n" "带我们的标记但你改过"
+        fi
       fi
     done
     echo "[dry-run] 会写 manifest: $dest/$MANIFEST"
@@ -402,8 +463,10 @@ install_home() {  # $1=工具名 $2=dest
   clean_stale "$dest" "" home
   for n in $KNOWN_SKILLS; do
     if [ -e "$dest/$n" ] || [ -L "$dest/$n" ]; then
-      if marker_ok_dir "$dest" "$n"; then
-        rm -rf "$dest/$n"   # 我们上次装的，整目录换新，旧文件不留僵尸
+      if marker_ok_dir "$dest" "$n" && same_as_source "$n" "$dest/$n"; then
+        rm -rf "$dest/$n"   # 我们装的且没被改过，整目录换新不留僵尸
+      elif marker_ok_dir "$dest" "$n"; then
+        backup_move "$dest/$n" "$dest" "$n" "带我们的标记但你改过"
       else
         backup_move "$dest/$n" "$dest" "$n"
       fi
@@ -415,14 +478,54 @@ install_home() {  # $1=工具名 $2=dest
   echo "✓ $tool: 已装到 $dest"
 }
 
+# Cursor 的 globs 是逗号分隔的裸字符串，不是 YAML 数组——写成
+# ["**/*.java"] 那种它不认，规则永远不自动触发，还不报错。
+# 每个 skill 触发的文件也不一样：native-so 该盯 .cpp/.h，
+# ipc-binder 该盯 .aidl，16 条全挂同一串 xml/java 只会一开文件
+# 全涌进来。apk 是二进制，挂了也白挂，不挂。
+cursor_globs() {
+  case "$1" in
+    android-audit)       echo '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.smali' ;;
+    cert-validation)     echo '**/*.java, **/*.kt, **/*.smali, **/*network*config*.xml' ;;
+    cleartext-traffic)   echo '**/AndroidManifest.xml, **/*network*config*.xml, **/*.java, **/*.kt' ;;
+    deep-link)           echo '**/AndroidManifest.xml, **/assetlinks.json, **/*.java, **/*.kt' ;;
+    exported-components) echo '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.smali' ;;
+    fileprovider)        echo '**/*file_paths*.xml, **/*provider_paths*.xml, **/AndroidManifest.xml, **/*.java, **/*.kt' ;;
+    hardcoded-secrets)   echo '**/*.java, **/*.kt, **/*.kts, **/*.properties, **/strings.xml, **/google-services.json, **/*.gradle' ;;
+    ipc-binder)          echo '**/*.aidl, **/*.java, **/*.kt, **/*.smali, **/AndroidManifest.xml' ;;
+    native-so)           echo '**/*.c, **/*.cpp, **/*.cc, **/*.h, **/*.hpp, **/CMakeLists.txt, **/*.mk' ;;
+    plaintext-storage)   echo '**/*.java, **/*.kt, **/*.smali, **/*backup*.xml, **/*data_extraction*.xml, **/AndroidManifest.xml' ;;
+    privacy-permissions) echo '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.kts, **/*.gradle' ;;
+    webview-bridge)      echo '**/*.java, **/*.kt, **/*.smali, **/*.html, **/*.js' ;;
+    *)                   echo '**/*.java, **/*.kt, **/*.kts, **/*.smali' ;;  # auth/crypto/dynamic/zip-slip
+  esac
+}
+
+build_mdc() {  # $1=skill名，.mdc 全文打到 stdout
+  local n="$1" desc
+  desc="$(sed -n 's/^description:[[:space:]]*//p' "$SKILLS_DIR/$n/SKILL.md" | head -1 || true)"
+  echo "---"
+  echo "description: $desc"
+  echo "globs: $(cursor_globs "$n")"
+  echo "alwaysApply: false"
+  echo "---"
+  awk 'BEGIN{n=0} n<2 && /^---[[:space:]]*$/{n++; next} n>=2{print}' "$SKILLS_DIR/$n/SKILL.md"
+  echo ""
+  echo "<!-- avh-owned: $OWNER_ID/$n -->"
+}
+
 install_cursor() {  # $1=项目目录 $2=dest
-  local target="$1" dest="$2" n desc
+  local target="$1" dest="$2" n tmp
   if [ "$DRY_RUN" -eq 1 ]; then
     echo "[dry-run] 会把 16 条 Cursor 规则装到 $dest"
     clean_stale "$dest" ".mdc" cursor
     for n in $KNOWN_SKILLS; do
-      if { [ -e "$dest/$n.mdc" ] || [ -L "$dest/$n.mdc" ]; } && ! marker_ok_mdc "$dest" "$n"; then
-        backup_move "$dest/$n.mdc" "$dest" "$n.mdc"
+      if [ -e "$dest/$n.mdc" ] || [ -L "$dest/$n.mdc" ]; then
+        if ! marker_ok_mdc "$dest" "$n"; then
+          backup_move "$dest/$n.mdc" "$dest" "$n.mdc"
+        elif ! build_mdc "$n" | cmp -s - "$dest/$n.mdc"; then
+          backup_move "$dest/$n.mdc" "$dest" "$n.mdc" "带我们的标记但你改过"
+        fi
       fi
     done
     echo "[dry-run] 会写 manifest: $dest/$MANIFEST"
@@ -431,24 +534,18 @@ install_cursor() {  # $1=项目目录 $2=dest
   mkdir -p "$dest"
   clean_stale "$dest" ".mdc" cursor
   for n in $KNOWN_SKILLS; do
-    if { [ -e "$dest/$n.mdc" ] || [ -L "$dest/$n.mdc" ]; } && ! marker_ok_mdc "$dest" "$n"; then
-      backup_move "$dest/$n.mdc" "$dest" "$n.mdc"
+    # 先生成到临时文件比一比：带标记但被用户改过的 .mdc 先备份
+    # 再覆盖，没改过的直接换。临时文件放 dest 里保证 mv 同盘。
+    tmp="$(mktemp "$dest/.avh-tmp.XXXXXX")"
+    build_mdc "$n" > "$tmp"
+    if [ -e "$dest/$n.mdc" ] || [ -L "$dest/$n.mdc" ]; then
+      if ! marker_ok_mdc "$dest" "$n"; then
+        backup_move "$dest/$n.mdc" "$dest" "$n.mdc"
+      elif ! cmp -s "$tmp" "$dest/$n.mdc"; then
+        backup_move "$dest/$n.mdc" "$dest" "$n.mdc" "带我们的标记但你改过"
+      fi
     fi
-    # .mdc 要有自己的 frontmatter：description 给 Cursor 判断相关性，
-    # globs 限定在 Android 相关文件上触发，alwaysApply=false 别常驻占上下文。
-    # 正文去掉原 frontmatter 再拼上，最后加一行所有权标记注释，
-    # 以后覆盖/卸载靠它认人，不靠 manifest。
-    desc="$(sed -n 's/^description:[[:space:]]*//p' "$SKILLS_DIR/$n/SKILL.md" | head -1 || true)"
-    {
-      echo "---"
-      echo "description: $desc"
-      echo 'globs: ["**/*.xml", "**/*.java", "**/*.kt", "**/*.kts", "**/*.smali", "**/*.apk"]'
-      echo "alwaysApply: false"
-      echo "---"
-      awk 'BEGIN{n=0} n<2 && /^---[[:space:]]*$/{n++; next} n>=2{print}' "$SKILLS_DIR/$n/SKILL.md"
-      echo ""
-      echo "<!-- avh-owned: $OWNER_ID/$n -->"
-    } > "$dest/$n.mdc"
+    mv "$tmp" "$dest/$n.mdc"
   done
   for n in $KNOWN_SKILLS; do echo "$n"; done | write_manifest "$dest"
   echo "✓ Cursor: 已装到 $dest"
@@ -517,10 +614,33 @@ uninstall_generic() {  # $1=工具名 $2=dest $3=后缀 $4=类型
 _i=0
 while [ $_i -lt ${#TARGET_KIND[@]} ]; do
   case "${TARGET_KIND[$_i]}" in
-    claude) TARGET_DIR[$_i]="$HOME/.claude/skills" ;;
-    codex)  TARGET_DIR[$_i]="$HOME/.codex/skills" ;;
+    claude|codex)
+      # HOME 没设/是根目录/是相对路径时，dest 会拼成 /.claude/skills
+      # 这种往根目录写的东西。先拦下，别等 mkdir -p 真去建。
+      case "${HOME:-}" in
+        ""|"/")
+          echo "✗ HOME 不正常（'${HOME:-}'），没法确定装到哪，停。" >&2
+          PREFLIGHT_FAIL=1 ;;
+        /*) ;;
+        *) echo "✗ HOME 不是绝对路径（$HOME），停。" >&2; PREFLIGHT_FAIL=1 ;;
+      esac
+      if [ "${TARGET_KIND[$_i]}" = claude ]; then
+        TARGET_DIR[$_i]="${HOME:-}/.claude/skills"
+      else
+        TARGET_DIR[$_i]="${HOME:-}/.codex/skills"
+      fi ;;
     cursor)
       _proj="$(resolve_target "${TARGET_ARG[$_i]:-$CALLER_PWD}")"
+      # 解析失败（指到文件之类）、解析到根目录、指到已存在的
+      # 非目录，都停。往 / 下面建 .cursor/rules 不是任何人想要的。
+      if [ -z "$_proj" ] || [ "$_proj" = "/" ]; then
+        echo "✗ --cursor 的项目目录不对（'${TARGET_ARG[$_i]:-$CALLER_PWD}'），要给一个真项目目录，别给根目录或文件。" >&2
+        PREFLIGHT_FAIL=1
+        _proj="/nonexistent-avh-target"
+      elif [ -e "$_proj" ] && [ ! -d "$_proj" ]; then
+        echo "✗ --cursor 指到的不是目录: $_proj" >&2
+        PREFLIGHT_FAIL=1
+      fi
       if [ "$_proj" = "$REPO_DIR" ]; then
         echo "✗ --cursor 要装到你的项目里，不是这个仓库。" >&2
         echo "  cd 到项目目录再跑，或指定目录: ./install.sh --cursor /path/to/project" >&2

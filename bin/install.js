@@ -24,11 +24,38 @@ let dryRun = false;
 let uninstall = false;
 const preflightErrors = [];
 
-function skillNames() {
-  return fs.readdirSync(skillsDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && /^[a-z0-9-]+$/.test(d.name) &&
-      fs.existsSync(path.join(skillsDir, d.name, 'SKILL.md')))
-    .map((d) => d.name).sort();
+// 名单写死，不从 skills/ 目录现数。以前是现数的：包不完整时
+// （下载截断、打包漏文件）数出几个装几个，cleanStale 还会把
+// 已装的、这次「没有」的带标记 skill 当旧版残留删掉——包坏了
+// 反而把用户装好的删了。名单写死 + 装前验完整，缺一个就停，
+// 什么都不动。和 install.sh 的 KNOWN_SKILLS 保持一致。
+const EXPECTED = ['android-audit', 'auth-session', 'cert-validation',
+  'cleartext-traffic', 'crypto-misuse', 'deep-link', 'dynamic-code-loading',
+  'exported-components', 'fileprovider', 'hardcoded-secrets', 'ipc-binder',
+  'native-so', 'plaintext-storage', 'privacy-permissions', 'webview-bridge',
+  'zip-slip'];
+
+function skillNames() { return EXPECTED.slice(); }
+
+// 装之前验包：16 个 SKILL.md 都在、frontmatter name 对得上，
+// android-audit 自带的报告模板也在。卸的时候不验——包坏了也得
+// 能卸，卸载只认 manifest + 标记。
+function validatePackage() {
+  const bad = [];
+  for (const name of EXPECTED) {
+    const f = path.join(skillsDir, name, 'SKILL.md');
+    let ok = false;
+    try {
+      ok = new RegExp(`^name: ${name}$`, 'm').test(fs.readFileSync(f, 'utf8'));
+    } catch { ok = false; }
+    if (!ok) bad.push(name);
+  }
+  if (!fs.existsSync(path.join(skillsDir, 'android-audit', 'templates', 'report.md'))) {
+    bad.push('android-audit/templates/report.md');
+  }
+  if (bad.length) {
+    preflightErrors.push(`✗ 这个包不完整，缺/对不上: ${bad.join(', ')}。\n  包坏了就不装，免得把已装好的 skill 当残留清掉。重新下载一份再跑。`);
+  }
 }
 
 function lstat(p) {
@@ -80,10 +107,11 @@ function writeManifest(dest, names) {
     `# ${OWNER_ID} manifest v1\n` + names.join('\n') + '\n');
 }
 
-// 没标记的同名东西挪进 .avh-backups/，不删。
-function backupMove(src, dest, base) {
+// 挪进 .avh-backups/ 备份，不删。没标记的、改过的、旧版残留都走这儿。
+function backupMove(src, dest, base, why) {
+  why = why || '没有我们的标记';
   if (dryRun) {
-    console.log(`[dry-run] ${src} 没有我们的标记，会挪到 ${path.join(dest, '.avh-backups', base + '.<时间戳>')} 备份（不删）`);
+    console.log(`[dry-run] ${src}（${why}），会挪到 ${path.join(dest, '.avh-backups', base + '.<时间戳>')} 备份（不删）`);
     return;
   }
   const dir = path.join(dest, '.avh-backups');
@@ -95,7 +123,7 @@ function backupMove(src, dest, base) {
   let target = path.join(dir, `${base}.${ts}`);
   for (let i = 1; exists(target); i++) target = path.join(dir, `${base}.${ts}.${i}`);
   fs.renameSync(src, target);
-  console.log(`⚠ ${src} 不是我们装的（没有所有权标记），已挪到 ${target}，没删。确认没用了再自己删。`);
+  console.log(`⚠ ${src}（${why}），已挪到 ${target}，没删。确认没用了再自己删。`);
 }
 
 // ---- 预检：所有目标都查完才动手 ----
@@ -169,14 +197,24 @@ function resolveTarget(p) {
     rest = path.join(path.basename(cur), rest);
     cur = path.dirname(cur);
   }
-  const real = fs.realpathSync(cur);
-  return rest ? path.join(real, rest) : real;
+  let real;
+  try { real = fs.realpathSync(cur); } catch { real = cur; }
+  const proj = rest ? path.join(real, rest) : real;
+  // 指到根目录或一个文件，后面 dest 就成了 /.cursor/rules 这种
+  // 往根目录写的东西。预检拦下，别真去建。
+  if (proj === path.parse(proj).root) {
+    preflightErrors.push(`✗ --cursor 的项目目录不对（'${p}'），要给一个真项目目录，别给根目录。`);
+  } else if (exists(proj) && !lstat(proj).isDirectory()) {
+    preflightErrors.push(`✗ --cursor 指到的不是目录: ${proj}`);
+  }
+  return proj;
 }
 
 // ---- 安装 ----
 
-// 升级清理：manifest 记着、这次没有的旧 skill，只有带标记的才删；
-// 没标记的（可能是伪造 manifest 想借我们的手删同级目录）留着并提醒。
+// 升级清理：manifest 记着、这次名单里没有的旧 skill，带标记的
+// 挪去备份（以前直接删，用户改过就没了）；没标记的（可能是伪造
+// manifest 想借我们的手删同级目录）留着并提醒。
 function cleanStale(dest, suffix, kind) {
   const current = new Set(skillNames());
   for (const old of manifestEntries(dest)) {
@@ -184,12 +222,33 @@ function cleanStale(dest, suffix, kind) {
     const p = path.join(dest, old + suffix);
     if (!exists(p)) continue;
     if (markerOk(dest, old, kind)) {
-      if (dryRun) console.log(`[dry-run] 会删掉旧版残留 ${p}（带我们的标记）`);
-      else { fs.rmSync(p, { recursive: true, force: true }); console.log(`  清掉旧版残留 ${old}${suffix}`); }
+      backupMove(p, dest, old + suffix, '旧版残留，升级清理');
     } else {
       console.log(`⚠ manifest 里记着 ${old}，但 ${p} 没有我们的标记，不删，留着你自己确认。`);
     }
   }
+}
+
+// 装好的目录和源头一样吗（标记不算）？一样才直接删了换新，
+// 用户改过就备份。文件清单 + 内容逐个比，粗糙但够用。
+function sameAsSource(name, installed) {
+  const src = path.join(skillsDir, name);
+  const walk = (dir, base, out) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const rel = base ? `${base}/${e.name}` : e.name;
+      if (rel === MARKER) continue;
+      if (e.isDirectory()) walk(path.join(dir, e.name), rel, out);
+      else out.push(rel);
+    }
+    return out;
+  };
+  try {
+    const a = walk(src, '', []).sort();
+    const b = walk(installed, '', []).sort();
+    if (a.join('\n') !== b.join('\n')) return false;
+    return a.every((rel) => fs.readFileSync(path.join(src, rel))
+      .equals(fs.readFileSync(path.join(installed, rel))));
+  } catch { return false; }
 }
 
 function installHome(tool, dest) {
@@ -199,7 +258,9 @@ function installHome(tool, dest) {
     cleanStale(dest, '', 'home');
     for (const name of names) {
       const p = path.join(dest, name);
-      if (exists(p) && !markerOkDir(dest, name)) backupMove(p, dest, name);
+      if (!exists(p)) continue;
+      if (!markerOkDir(dest, name)) backupMove(p, dest, name);
+      else if (!sameAsSource(name, p)) backupMove(p, dest, name, '带我们的标记但你改过');
     }
     console.log(`[dry-run] 会写 manifest: ${path.join(dest, MANIFEST)}`);
     return;
@@ -209,14 +270,46 @@ function installHome(tool, dest) {
   for (const name of names) {
     const p = path.join(dest, name);
     if (exists(p)) {
-      if (markerOkDir(dest, name)) fs.rmSync(p, { recursive: true, force: true });
-      else backupMove(p, dest, name);
+      if (markerOkDir(dest, name) && sameAsSource(name, p)) {
+        fs.rmSync(p, { recursive: true, force: true });
+      } else if (markerOkDir(dest, name)) {
+        backupMove(p, dest, name, '带我们的标记但你改过');
+      } else backupMove(p, dest, name);
     }
     fs.cpSync(path.join(skillsDir, name), p, { recursive: true });
     fs.writeFileSync(path.join(p, MARKER), `${OWNER_ID}\nskill=${name}\n`);
   }
   writeManifest(dest, names);
   console.log(`✓ ${tool}: 已装 ${names.length} 个 skill 到 ${dest}`);
+}
+
+// Cursor 的 globs 是逗号分隔的裸字符串，不是 YAML 数组，写成
+// ["**/*.java"] 它不认、规则永远不触发还不报错。每个 skill
+// 盯的文件也不一样，和 install.sh 的 cursor_globs 保持一致。
+const CURSOR_GLOBS = {
+  'android-audit': '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.smali',
+  'cert-validation': '**/*.java, **/*.kt, **/*.smali, **/*network*config*.xml',
+  'cleartext-traffic': '**/AndroidManifest.xml, **/*network*config*.xml, **/*.java, **/*.kt',
+  'deep-link': '**/AndroidManifest.xml, **/assetlinks.json, **/*.java, **/*.kt',
+  'exported-components': '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.smali',
+  'fileprovider': '**/*file_paths*.xml, **/*provider_paths*.xml, **/AndroidManifest.xml, **/*.java, **/*.kt',
+  'hardcoded-secrets': '**/*.java, **/*.kt, **/*.kts, **/*.properties, **/strings.xml, **/google-services.json, **/*.gradle',
+  'ipc-binder': '**/*.aidl, **/*.java, **/*.kt, **/*.smali, **/AndroidManifest.xml',
+  'native-so': '**/*.c, **/*.cpp, **/*.cc, **/*.h, **/*.hpp, **/CMakeLists.txt, **/*.mk',
+  'plaintext-storage': '**/*.java, **/*.kt, **/*.smali, **/*backup*.xml, **/*data_extraction*.xml, **/AndroidManifest.xml',
+  'privacy-permissions': '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.kts, **/*.gradle',
+  'webview-bridge': '**/*.java, **/*.kt, **/*.smali, **/*.html, **/*.js',
+};
+function buildMdc(name) {
+  const raw = fs.readFileSync(path.join(skillsDir, name, 'SKILL.md'), 'utf8');
+  const m = raw.match(/^description:\s*(.+)$/m);
+  const desc = m ? m[1].trim() : name;
+  // 去掉原 frontmatter，换成 Cursor 的 .mdc frontmatter，
+  // 末尾加一行所有权标记注释，以后覆盖/卸载靠它认人。
+  const body = raw.replace(/^---\n[\s\S]*?\n---\n/, '');
+  const globs = CURSOR_GLOBS[name] || '**/*.java, **/*.kt, **/*.kts, **/*.smali';
+  return `---\ndescription: ${desc}\nglobs: ${globs}\n` +
+    `alwaysApply: false\n---\n${body}\n<!-- avh-owned: ${OWNER_ID}/${name} -->\n`;
 }
 
 function installCursor(dest) {
@@ -226,7 +319,11 @@ function installCursor(dest) {
     cleanStale(dest, '.mdc', 'cursor');
     for (const name of names) {
       const p = path.join(dest, `${name}.mdc`);
-      if (exists(p) && !markerOkMdc(dest, name)) backupMove(p, dest, `${name}.mdc`);
+      if (!exists(p)) continue;
+      if (!markerOkMdc(dest, name)) backupMove(p, dest, `${name}.mdc`);
+      else if (fs.readFileSync(p, 'utf8') !== buildMdc(name)) {
+        backupMove(p, dest, `${name}.mdc`, '带我们的标记但你改过');
+      }
     }
     console.log(`[dry-run] 会写 manifest: ${path.join(dest, MANIFEST)}`);
     return;
@@ -235,16 +332,13 @@ function installCursor(dest) {
   cleanStale(dest, '.mdc', 'cursor');
   for (const name of names) {
     const p = path.join(dest, `${name}.mdc`);
-    if (exists(p) && !markerOkMdc(dest, name)) backupMove(p, dest, `${name}.mdc`);
-    const raw = fs.readFileSync(path.join(skillsDir, name, 'SKILL.md'), 'utf8');
-    const m = raw.match(/^description:\s*(.+)$/m);
-    const desc = m ? m[1].trim() : name;
-    // 去掉原 frontmatter，换成 Cursor 的 .mdc frontmatter，
-    // 末尾加一行所有权标记注释，以后覆盖/卸载靠它认人。
-    const body = raw.replace(/^---\n[\s\S]*?\n---\n/, '');
-    const mdc = `---\ndescription: ${desc}\n` +
-      'globs: ["**/*.xml", "**/*.java", "**/*.kt", "**/*.kts", "**/*.smali", "**/*.apk"]\n' +
-      `alwaysApply: false\n---\n${body}\n<!-- avh-owned: ${OWNER_ID}/${name} -->\n`;
+    const mdc = buildMdc(name);
+    if (exists(p)) {
+      if (!markerOkMdc(dest, name)) backupMove(p, dest, `${name}.mdc`);
+      else if (fs.readFileSync(p, 'utf8') !== mdc) {
+        backupMove(p, dest, `${name}.mdc`, '带我们的标记但你改过');
+      }
+    }
     fs.writeFileSync(p, mdc);
   }
   writeManifest(dest, names);
@@ -332,10 +426,17 @@ if (targets.length === 0) {
   else { usage(); process.exit(1); }
 }
 
-// 解析目标 + 预检，全部通过才执行
+// 解析目标 + 预检，全部通过才执行。装之前先验包完整，包不完整
+// 就停，免得 cleanStale 把已装好的当残留清了。
+if (!uninstall) validatePackage();
 for (const t of targets) {
-  if (t.kind === 'claude') t.dest = path.join(os.homedir(), '.claude', 'skills');
-  else if (t.kind === 'codex') t.dest = path.join(os.homedir(), '.codex', 'skills');
+  if (t.kind === 'claude' || t.kind === 'codex') {
+    const home = os.homedir();
+    if (!home || home === path.parse(home).root || !path.isAbsolute(home)) {
+      preflightErrors.push(`✗ HOME 不正常（'${home}'），没法确定装到哪，停。`);
+    }
+    t.dest = path.join(home || '/', t.kind === 'claude' ? '.claude' : '.codex', 'skills');
+  }
   else {
     t.project = resolveTarget(t.arg || callerPwd);
     t.dest = path.join(t.project, '.cursor', 'rules');

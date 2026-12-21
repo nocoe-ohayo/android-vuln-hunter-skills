@@ -73,8 +73,9 @@ A JS bridge is not automatically RCE. One question decides everything:
      `setAllowUniversalAccessFromFileURLs` 开了基本就是送分题
    - `setJavaScriptEnabled(true)` 本身不是漏洞，别单独报
 5. **查 SSL 错误处理。** `onReceivedSslError` 里直接 `handler.proceed()`
-   的，等于证书校验不存在，中间人随便看。这一条经常和明文流量
-   一起出现，联动 cleartext-traffic Skill。
+   的，等于证书校验不存在，中间人随便看。这一条本 skill 主报
+   （页面语境），cert-validation 交叉引用，别和 cleartext-traffic
+   各报一条。
 6. **验证。** 构造本地测试页调用 bridge 方法，只回连自己
    控制的本地地址、只带假标记证明调通了，真实 token 不外发。
    写不出完整 PoC 的，把链路贴全：
@@ -134,7 +135,8 @@ A JS bridge is not automatically RCE. One question decides everything:
   页面加载登录态内容
 - **Medium**：白名单可绕过但 bridge 影响有限；file access 开启但
   页面来源半可控
-- **Low**：设置不规范但无实际可控入口（只写建议，不算漏洞）
+- **Low**：设置不规范、入口半可控但 bridge 无敏感方法；
+  完全无可控入口的只写建议，不占 Low 发现位
 
 ## Report template / 报告模板
 
@@ -144,7 +146,7 @@ A JS bridge is not automatically RCE. One question decides everything:
 ```markdown
 ## [WebView 所在页面] 外部页面可调用 JS Bridge 获取 [敏感数据/操作]
 
-- **Severity**: Critical / High / Medium
+- **Severity**: Critical / High / Medium / Low
 - **Entry**: deep link / Intent extra `url`，见 `WebActivity.java:87`
 - **Bridge**: `window.AndroidBridge.getToken()`，见 `Bridge.java:45`
 

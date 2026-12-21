@@ -60,10 +60,12 @@ execution door. Check source, signature, and storage location.
    固定公钥验签）再加载。只验 MD5 的等于没验——MD5 和文件
    一起从服务器下来，中间人一起改。校验的公钥/哈希是不是
    硬编码在 App 里、还是也从网络取，后者同样等于没验。
-3. **查落盘位置。** dex/so 放在外部存储（`/sdcard/...`）或
-   其他 App 可写的目录，任何 App 都能提前把文件换掉，
-   下次加载就是别人的代码。放私有目录但目录权限被改成
-   world-writable 的同理。老版本 Android 上这个问题尤其常见。
+3. **查落盘位置。** dex/so 放在共享外部存储（`/sdcard/` 公共
+   目录）或其他 App 真能写的目录，别人能提前把文件换掉，
+   下次加载就是别人的代码。但 `Android/data/<pkg>/` 这种
+   App 专属外部目录，targetSdk ≥ 30 后其他 App 写不了，别再
+   笼统写「外部存储人人可写」——先确认到底是哪个目录、什么
+   版本。放私有目录但目录权限被改成 world-writable 的同理。
 4. **查下载通道。** 代码包走 HTTP 明文下载、或 HTTPS 但不验
    证书（联动 cert-validation / cleartext-traffic），
    中间人直接换包。URL 可不可被外部指定（deep link、配置文件、
@@ -118,7 +120,8 @@ execution door. Check source, signature, and storage location.
 最高按 Medium 写并标注待验证，Critical 只给已实测、影响明确的。
 
 - **Critical**：远程可指定或劫持代码包且无验签，直接 RCE
-- **High**：本地其他 App 可替换待加载文件（外部存储落盘）
+- **High**：本地其他 App 可替换待加载文件（共享外部存储等
+  真能被别人写的目录落盘；App 专属外部目录新系统不算）
 - **Medium**：校验弱（MD5）但通道是完整 HTTPS，或触发条件苛刻
 - **Low**：配置不规范但实际链路无可利用点
 
@@ -130,9 +133,10 @@ execution door. Check source, signature, and storage location.
 ```markdown
 ## 动态加载 dex 未验签，可被 [中间人/本地 App] 替换执行
 
-- **Severity**: Critical / High / Medium
+- **Severity**: Critical / High / Medium / Low
 - **Loader**: `PluginManager.java:87` DexClassLoader 加载下载的 dex
-- **Storage**: 文件落盘 /sdcard/Android/data/.../plugins/，其他 App 可写
+- **Storage**: 文件落盘共享外部存储 /sdcard/Download/plugins/（或写清
+  实际目录与 Android 版本，证明其他 App 真能写）
 
 ### 证据
 将插件 dex 替换为测试 dex 后重启 App，测试代码被执行

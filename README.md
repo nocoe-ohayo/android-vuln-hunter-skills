@@ -13,10 +13,10 @@ English | [Simplified Chinese](README.zh-CN.md)
 ```bash
 npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh ecosystem, pick skills and agents interactively
 npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # skip the picking, install all for Claude Code + Codex
-curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/0cd8c3b8caf080199c04797b852a98c3562fae73/install.sh | bash -s -- --all
+curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.0.0/install.sh | bash -s -- --all
 ```
 
-The curl version is pinned to a specific commit instead of tracking `main` — executing whatever happens to be pushed is a bit too exciting. The script also downloads the tarball at that pinned version only, and checks its members before extracting (links, `..` escapes, and oversized entries are all rejected). Maintainer note: after tagging a release, update the commit in the link above and `PINNED_REF` in `install.sh` to the tag, together.
+The curl version is pinned to the `v1.0.0` tag instead of tracking `main` — executing whatever happens to be pushed is a bit too exciting. The script downloads the tarball at that same tag (not a second, older ref — pinning the script to one commit and the tarball to its parent is how you end up installing last release's skills), and checks its members before extracting (links, `..` escapes, and oversized entries are all rejected). Maintainer note: for a new release, bump the tag in the link above and `PINNED_REF` in `install.sh` together, then tag that exact commit — the tag has to exist on GitHub or the curl line 404s.
 
 Once installed, hand the agent an APK and say something like "audit this APK with android-audit, evidence only" for a full audit, or name a specialist skill for one category. Cursor rules have to go into a project directory: `npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`.
 
@@ -146,9 +146,9 @@ For a leak-proof run, `lab/blind.py` builds a blind pack (comments stripped, neu
 The skills do the judging; these two small tools do the fast first pass. Both are mine:
 
 - [apkhawk](https://github.com/nocoe-ohayo/apkhawk) — a zero-dependency APK security scanning CLI
-  that gives a first-look report in a second, with 30 rules (numbered AH001–AH071 in category ranges, not 71 rules).
+  that gives a first-look report in a second, with 34 rules (numbered AH001–AH080 in category ranges, not 80 rules).
 - [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — a fingerprint database of
-  Chinese SDKs, for checking which third-party SDKs are stuffed into an app.
+  63 Chinese SDKs, for checking which third-party SDKs are stuffed into an app.
 
 Both zero-dependency.
 
@@ -171,7 +171,7 @@ MIT License.
 ## nocoe's Android security toolbox
 
 - [MetaXray](https://github.com/nocoe-ohayo/metaxray) — zero-upload image metadata audit/cleanup, runs locally in the browser, recheck 100→0
-- [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — Chinese Android SDK fingerprint database + detection CLI, 56 SDKs
-- [APKHawk](https://github.com/nocoe-ohayo/apkhawk) — zero-dependency APK security scanning CLI, 30 rules, SARIF output
+- [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — Chinese Android SDK fingerprint database + detection CLI, 63 SDKs
+- [APKHawk](https://github.com/nocoe-ohayo/apkhawk) — zero-dependency APK security scanning CLI, 34 rules, SARIF output
 - **android-vuln-hunter-skills** (this repo) — 16 Agent Skills that teach an AI to audit an APK like an Android security researcher
 - [VulnTriage MCP](https://github.com/nocoe-ohayo/vulntriage-mcp) — deterministic vulnerability triage MCP tool: scoring / CVSS / dedup / Jira drafts

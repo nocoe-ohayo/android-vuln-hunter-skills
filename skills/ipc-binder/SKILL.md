@@ -131,7 +131,7 @@ reach, not just that it exists.
 ```markdown
 ## [Service] Binder 接口未校验调用者，可借其身份 [后果]
 
-- **Severity**: High / Medium / Low
+- **Severity**: Critical / High / Medium / Low
 - **Entry**: 导出的 Service `com.example.SyncService`，无权限保护
 - **Code**: `SyncService.java:112` 的 `readFile(String)` 未查 callingUid
 

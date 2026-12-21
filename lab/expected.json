@@ -64,7 +64,7 @@
       "skill": "dynamic-code-loading",
       "file": "lab/dynamic-code-loading/sample-a.java",
       "verdict": "vuln",
-      "why": "HTTP 下载 dex 不验签、落在可写外部目录就直接加载执行, 中间人或本地 App 替换文件即代码执行。"
+      "why": "HTTP 下载 dex 不验签就直接加载执行, 中间人替换文件即代码执行 (落盘是 App 专属外部目录, 新系统别的 App 写不了, 主因是 http + 不验签)。"
     },
     {
       "skill": "dynamic-code-loading",
@@ -148,7 +148,7 @@
       "skill": "privacy-permissions",
       "file": "lab/privacy-permissions/sample-a.java",
       "verdict": "vuln",
-      "why": "未同意隐私政策就在 onCreate 读 IMEI/Android ID/位置并上传, 是典型的同意前采集。"
+      "why": "未同意隐私政策就在 onCreate 读 Android ID/位置并上传 (IMEI 在新系统普通 App 多半拿不到, 但同意前读标识+定位外发已够), 是典型的同意前采集。"
     },
     {
       "skill": "privacy-permissions",

@@ -134,7 +134,7 @@ and where the data goes — especially through third-party SDKs.
 ```markdown
 ## 未同意隐私政策前即采集 [数据类型] 并上传 [接收方]
 
-- **Severity**: High / Medium / Low
+- **Severity**: Critical / High / Medium / Low
 - **Timing**: 冷启动、隐私弹窗未点击时即发起请求
 - **Data**: ANDROID_ID、定位（打码见抓包截图）
 - **Destination**: xxx.example.com（第三方统计 SDK）

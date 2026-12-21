@@ -2,7 +2,8 @@
 public class App extends Application {
     @Override public void onCreate() {
         super.onCreate();
-        // 用户还没同意, 先把设备标识和位置读了发走
+        boolean agreed = ConsentStore.hasAgreed(this);  // 首次启动是 false
+        // 不看 agreed, 先把设备标识和位置读了发走
         String imei = DeviceId.readImei(this);
         String androidId = Settings.Secure.getString(
                 getContentResolver(), Settings.Secure.ANDROID_ID);

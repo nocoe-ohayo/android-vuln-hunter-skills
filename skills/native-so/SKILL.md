@@ -60,8 +60,9 @@ can reach the native code, what input it parses, and how it was built.
    的入口风险最高——输入完全由攻击者构造。
 3. **查字符串和密钥。** `strings` 扫一遍 so：硬编码密钥、token、
    后门 URL、调试日志。很多人把密钥从 Java 挪到 native 就觉得
-   安全了，其实只是换了个地方放，strings 一把梭。判定标准
-   同 hardcoded-secrets：真密钥还是公开标识。
+   安全了，其实只是换了个地方放，strings 一把梭。判定和定级
+   归 hardcoded-secrets 主报（真密钥还是公开标识按它的口径），
+   本 skill 只交叉引用「藏在 so 里」这个位置。
 4. **查编译加固。** 看 ELF 的保护：NX（GNU_STACK 不可执行）、
    RELRO、Stack Canary（`__stack_chk_fail` 符号）、PIE。
    这些是"出事时能不能利用"的放大器，单独缺失不算漏洞，
@@ -118,9 +119,11 @@ can reach the native code, what input it parses, and how it was built.
 最高按 Medium 写并标注待验证，Critical 只给已实测、影响明确的。
 
 - **Critical**：外部输入可达且有内存破坏可利用证据（仅稳定崩溃先按 High/DoS 写）
-- **High**：so 内硬编码真密钥，或老版本库 CVE 且输入可达
-- **Medium**：加固多项缺失叠加潜在内存问题，或密钥为内部接口凭证
-- **Low**：符号未 strip、16KB 对齐等兼容/信息面问题
+- **High**：老版本库 CVE 且输入可达（so 内硬编码真密钥归
+  hardcoded-secrets 定级，这里不重复）
+- **Medium**：加固多项缺失叠加潜在内存问题
+- **Low**：符号未 strip 等信息面问题（16KB 对齐是兼容问题，
+  单独标注，不占 Low 发现位）
 
 ## Report template / 报告模板
 
@@ -130,7 +133,7 @@ can reach the native code, what input it parses, and how it was built.
 ```markdown
 ## [so 名] JNI 入口处理外部文件时 [崩溃/密钥泄露]
 
-- **Severity**: High / Medium / Low
+- **Severity**: Critical / High / Medium / Low
 - **Library**: lib/arm64-v8a/libxxx.so（自研，符号未 strip）
 - **Entry**: `NativeBridge.parseFile(byte[])`，文件来自分享导入
 

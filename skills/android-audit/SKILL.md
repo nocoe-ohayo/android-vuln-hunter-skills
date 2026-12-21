@@ -176,7 +176,7 @@ dynamic / zip）。入口先行是因为链的起点决定后面发现的
 扫描器输出是线索，不是结论。流程：
 
 ```bash
-# apkhawk 先扫一遍（30 条规则），JSON 里每条 finding 带
+# apkhawk 先扫一遍（34 条规则），JSON 里每条 finding 带
 # rule_id / severity（小写）/ title / detail / evidence / remediation
 apkhawk app.apk --format json > apkhawk.json
 ```
@@ -229,8 +229,10 @@ apkhawk app.apk --format json > apkhawk.json
 
 ### 6. 汇总成报告
 
-用 templates/report.md 的骨架，逐条发现按主报 Skill 的报告
-模板写。汇总前过一遍完整性门：
+用本 Skill 自带的 templates/report.md 骨架（装到 Claude Code /
+Codex 时它就在 SKILL.md 旁边；Cursor 版只有一条 .mdc、没这个
+文件，那就用文末内嵌的骨架，别去仓库里找）。逐条发现按主报
+Skill 的报告模板写。汇总前过一遍完整性门：
 
 - 覆盖矩阵：15 个专科逐个标 已查 / 不适用（理由）/ 未查
   （理由，如加固壳、缺 split），不许空白
@@ -293,10 +295,20 @@ apkhawk app.apk --format json > apkhawk.json
 
 ## Report template / 报告模板
 
-骨架用 templates/report.md；下面是元 Skill 在汇总时额外
-必须出现的两块，缺了不算完整报告：
+骨架在同目录 templates/report.md 里（随 Skill 一起装的）。
+Cursor 版没有那个文件，就照下面这份内嵌骨架写，内容是一样的：
 
 ```markdown
+# [App 名] Android 安全审计报告
+
+- **Package / Version / targetSdk**: com.example.app / 1.2.3 / 34
+- **授权范围 / 方法 / 验证身份**: 自己的 App 或赏金范围；静态分析
+  + 本地验证；普通 App 还是 adb shell 写清
+- **断言口径**: 没实测的标「疑似/待验证」，不预设结论
+
+## 攻击面概览
+- 导出组件 / Deep Link / WebView / 第三方 SDK 各多少，入口在哪
+
 ## 覆盖矩阵
 | Skill | 状态 | 说明 |
 |---|---|---|
@@ -309,4 +321,13 @@ apkhawk app.apk --format json > apkhawk.json
 |---|---|---|---|---|
 | F-001 | ... | High | webview-bridge | confirmed |
 | F-002 | ... | Medium | auth-session | suspected（待验证） |
+
+## 发现详情
+（逐条按对应 Skill 的报告模板写：证据、PoC、影响、修复建议）
+
+## 已排除项
+（查过但判定误报/无风险的逐条列出 + 一句理由，覆盖证明）
+
+## 修复优先级建议
+（远程可触发 > 本地 App > 物理/备份前提 > 配置建议）
 ```

@@ -14,10 +14,10 @@
 ```bash
 npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh 生态，交互选 skill 和 agent
 npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # 不想选，直接全装 Claude Code + Codex
-curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/0cd8c3b8caf080199c04797b852a98c3562fae73/install.sh | bash -s -- --all
+curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.0.0/install.sh | bash -s -- --all
 ```
 
-curl 版固定到具体 commit，不追 `main`——推了什么就执行什么太刺激。脚本下载 tarball 时也只下固定版本，解压前查成员（链接、`..` 逃逸、大小上限都拒）。维护者注：发版打 tag 后，把上面链接里的 commit 和 `install.sh` 里的 `PINNED_REF` 一起换成 tag。
+curl 版固定到 `v1.0.0` tag，不追 `main`——推了什么就执行什么太刺激。脚本下载 tarball 时下的是同一个 tag（别把脚本钉一个 commit、tarball 钉它爹，那样装到的永远是上一版的 skill），解压前查成员（链接、`..` 逃逸、大小上限都拒）。维护者注：发新版时上面链接里的 tag 和 `install.sh` 里的 `PINNED_REF` 一起换，再给那个 commit 打上同名 tag 推上去——tag 在 GitHub 上不存在的话这条 curl 直接 404。
 
 装完把 APK 丢给 Agent 说一句「用 android-audit 全量审计这个 APK，只报有证据的」就行；只查一类就点名对应专科 Skill。Cursor 规则要装进项目目录：`npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`。
 
@@ -177,9 +177,9 @@ python3 lab/score.py verdicts.json
 Skill 负责判断，下面两个小工具负责快速扫一遍打底，都是我写的：
 
 - [apkhawk](https://github.com/nocoe-ohayo/apkhawk) — 零依赖 APK 安全扫描 CLI，
-  一秒出第一眼报告，共 30 条规则（编号 AH001–AH071，按类别分段，不是 71 条）。
+  一秒出第一眼报告，共 34 条规则（编号 AH001–AH080，按类别分段，不是 80 条）。
 - [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — 国产 SDK
-  指纹数据库，查一个 App 里塞了哪些第三方 SDK。
+  指纹数据库（63 个），查一个 App 里塞了哪些第三方 SDK。
 
 The skills do the judging; these two do the fast first pass. Both mine,
 both zero-dependency.
@@ -206,7 +206,7 @@ MIT License.
 ## nocoe 的 Android 安全工具箱
 
 - [MetaXray](https://github.com/nocoe-ohayo/metaxray) — 零上传图片元数据审计/清洗，浏览器本地跑，复查 100→0
-- [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — 国产 Android SDK 指纹库 + 检测 CLI，56 个 SDK
-- [APKHawk](https://github.com/nocoe-ohayo/apkhawk) — 零依赖 APK 安全扫描 CLI，30 条规则，SARIF 输出
+- [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — 国产 Android SDK 指纹库 + 检测 CLI，63 个 SDK
+- [APKHawk](https://github.com/nocoe-ohayo/apkhawk) — 零依赖 APK 安全扫描 CLI，34 条规则，SARIF 输出
 - **android-vuln-hunter-skills**（本仓库）— 16 个 Agent Skills，让 AI 像 Android 安全研究员一样审计 APK
 - [VulnTriage MCP](https://github.com/nocoe-ohayo/vulntriage-mcp) — 确定性漏洞分级 MCP 工具：评分/CVSS/查重/Jira 草稿

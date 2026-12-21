@@ -128,7 +128,7 @@ the user thinks it's encrypted.
 ```markdown
 ## [接口] 证书校验缺失可中间人窃取 [数据]
 
-- **Severity**: Critical / High / Medium
+- **Severity**: Critical / High / Medium / Low
 - **Code**: `TrustAllManager.java:12` checkServerTrusted 空实现，
   装载于全局 OkHttpClient
 - **Endpoint**: https://api.example.com/login

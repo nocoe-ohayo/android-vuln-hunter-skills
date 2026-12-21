@@ -48,7 +48,10 @@ android-audit 是编排元 skill，无单点样本）配了两个样本：
 上面的开卷测法有个洞:样本注释里写了上下文(有些接近直接给判断依据),
 `expected.json` 也在仓库里,能读仓库的 Agent 可以抄。`blind.py` 生成
 一份能直接发出去的盲测包:注释全剥掉、文件名换成中性的
-`sample-01`/`sample-02`/… 并打乱顺序、答案单独存成 key 文件放在包外。
+`sample-01`/`sample-02`/… 并打乱顺序、样本里自己声明的类名也换成
+中性的(不然一真一假同名类一眼就能配对,判一个另一个反着填)、
+答案单独存成 key 文件放在包外。`--force` 重做包时会先清掉上一轮的
+`samples/` 和 `verdicts.json`,免得旧答案留在包里。
 
 ```bash
 python3 lab/blind.py make --out /tmp/blind-pack          # 答案在 /tmp/blind-pack.key.json,别一起发
@@ -56,6 +59,7 @@ python3 lab/blind.py make --out /tmp/blind-pack          # 答案在 /tmp/blind-
 python3 lab/blind.py score --key /tmp/blind-pack.key.json verdicts.json [--strict]
 ```
 
-`make --seed 42` 可复现同一包;key 路径若落在包内会被拒绝。
+`make --seed N` 可复现同一包,但真盲测别用文档/测试里出现过的
+seed(顺序等于公开的);key 路径若落在包内会被拒绝。
 注意剥注释会连样本上下文一起剥掉,盲测比开卷更严,个别样本可能因此
 模棱两可——要看的正是没有注释喂答案时判断还站不站得住。

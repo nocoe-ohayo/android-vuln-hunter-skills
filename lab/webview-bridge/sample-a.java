@@ -9,7 +9,8 @@ public class HelpActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
                 // 只放行自家帮助站, 其余交给系统浏览器
-                if (HELP_HOST.equals(Uri.parse(url).getHost())) return false;
+                Uri u = Uri.parse(url);
+                if ("https".equals(u.getScheme()) && HELP_HOST.equals(u.getHost())) return false;
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
                 return true;
             }

@@ -24,6 +24,9 @@ def main():
         == 'String u = "https://x";\n'
     assert "泄题" not in blind.strip_comments("/* 泄题 */\nint a;\n", ".cpp")
     assert blind.strip_comments("<!-- 泄题 -->\n<a/>\n", ".xml") == "<a/>\n"
+    # Java 文本块里的 // 不是注释,别把字符串内容剥坏了。
+    tb = 'String s = """\nhttps://x // 不是注释\n""";\n'
+    assert "https://x // 不是注释" in blind.strip_comments(tb, ".java")
 
     with tempfile.TemporaryDirectory() as td:
         pack = Path(td) / "pack"
@@ -43,6 +46,23 @@ def main():
             assert s["skill"] not in blob, s["skill"]
             assert s["why"] not in blob
         assert "expected" not in blob
+        # 一真一假同名的类名不能留在包里,不然一眼配对:判一个,
+        # 另一个反着填。API 名可以留,那是证据。
+        for paired in ("SessionManager", "SessionCipher", "LinkActivity",
+                       "PluginService", "SessionStore", "HelpActivity",
+                       "Parser_parse"):
+            assert paired not in blob, paired
+
+        # --force 重做包:上一轮的 verdicts.json(等于旧答案)和
+        # 旧样本必须清掉,不能留在包里发给下一个人。
+        (pack / "verdicts.json").write_text('{"sample-01.java": "vuln"}')
+        (pack / "samples" / "stale-leak.java").write_text("// old answer")
+        r = run("make", "--out", str(pack), "--seed", "7", "--force")
+        assert r.returncode == 0, r.stderr
+        assert not (pack / "verdicts.json").exists()
+        assert not (pack / "samples" / "stale-leak.java").exists()
+        # 重新生成后 key 换了,后面的打分要用新 key。
+        key = json.loads(key_path.read_text(encoding="utf-8"))["samples"]
 
         # 答案写进包里必须被拒绝。
         r = run("make", "--out", str(Path(td) / "p2"),

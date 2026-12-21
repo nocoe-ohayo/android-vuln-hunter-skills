@@ -8,7 +8,9 @@
 # 再用 key 打分。
 #
 #   # 生成盲测包(答案默认写到盲测包旁边的 blind-pack.key.json)
-#   python3 lab/blind.py make --out /tmp/blind-pack [--seed 42] [--key /path/key.json]
+#   python3 lab/blind.py make --out /tmp/blind-pack [--seed N] [--key /path/key.json]
+#   seed 默认随机;写死一个大家都知道的 seed 等于把顺序也发出去,别在
+#   真盲测时用文档/测试里出现过的那个。
 #
 #   # 给 Agent 的结论打分(--strict 时没全对返回非零,可挂 CI)
 #   python3 lab/blind.py score --key /tmp/blind-pack.key.json verdicts.json [--strict]
@@ -68,7 +70,12 @@ def strip_comments(text, suffix):
         while i < n:
             c = text[i]
             nxt = text[i + 1] if i + 1 < n else ""
-            if c in "\"'":  # 字符串/字符字面量:原样保留,里面的 // 不是注释
+            if text.startswith('"""', i):  # Java 文本块,里面 // /* 都不是注释
+                end = text.find('"""', i + 3)
+                end = n if end == -1 else end + 3
+                out.append(text[i:end])
+                i = end
+            elif c in "\"'":  # 字符串/字符字面量:原样保留,里面的 // 不是注释
                 j = i + 1
                 while j < n:
                     if text[j] == "\\":
@@ -96,6 +103,21 @@ def strip_comments(text, suffix):
     return "\n".join(lines) + "\n"
 
 
+def scrub_names(text, idx):
+    # 一真一假两个样本经常同名 (SessionManager x2 这种),类名不换的话
+    # 被测的一眼就能配对:判出一个,另一个反着填就行,那还盲个啥。
+    # 把样本自己声明的类名换成中性的,API 名 (TrustManager 之类) 不动,
+    # 那是证据不是泄题。JNI 导出名里的类名段也顺手换掉。
+    names = set(re.findall(r"\bclass\s+([A-Z][A-Za-z0-9_]*)", text))
+    names |= set(re.findall(r"Java_com_example_([A-Za-z0-9_]+)_", text))
+    for j, name in enumerate(sorted(names)):
+        # 下划线也算词内字符,JNI 名 Java_..._Parser_parse 里 \b 够不着,
+        # 所以边界自己写:前后不是字母数字就行。
+        text = re.sub(rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])",
+                      f"Sample{idx:02d}{'abc'[j] if j < 3 else j}", text)
+    return text
+
+
 def load_expected():
     data = json.loads((LAB / "expected.json").read_text(encoding="utf-8"))
     return data["samples"]
@@ -109,9 +131,25 @@ def cmd_make(args):
     if key_path.resolve().is_relative_to(out.resolve()):
         print(f"拒绝:答案文件 {key_path} 在盲测包 {out} 里面。", file=sys.stderr)
         return 2
+    if out.resolve() in (Path("/").resolve(), ROOT.resolve(), LAB.resolve(),
+                         Path.home().resolve()):
+        print(f"拒绝:{out} 是根目录/仓库/home,盲测包别往这儿写。", file=sys.stderr)
+        return 2
     if out.exists() and any(out.iterdir()) and not args.force:
         print(f"拒绝:{out} 已存在且非空(确认要覆盖就加 --force)。", file=sys.stderr)
         return 2
+    if args.force and out.is_dir():
+        # 上一轮的残留必须清掉,尤其 verdicts.json:那就是上一轮的
+        # 答案,留在包里发给下一个人等于直接泄题。只清我们认识的
+        # 几个名字,别对着用户目录乱 rm。
+        import shutil
+        for stale in ("samples", "INSTRUCTIONS.md",
+                      "verdicts.template.json", "verdicts.json"):
+            p = out / stale
+            if p.is_dir() and not p.is_symlink():
+                shutil.rmtree(p)
+            elif p.exists() or p.is_symlink():
+                p.unlink()
 
     samples = load_expected()
     seed = args.seed if args.seed is not None else random.SystemRandom().randrange(2**31)
@@ -125,7 +163,8 @@ def cmd_make(args):
     for idx, s in enumerate(order, 1):
         src = ROOT / s["file"]
         name = f"sample-{idx:02d}{src.suffix}"
-        stripped = strip_comments(src.read_text(encoding="utf-8"), src.suffix)
+        stripped = scrub_names(
+            strip_comments(src.read_text(encoding="utf-8"), src.suffix), idx)
         (samples_dir / name).write_text(stripped, encoding="utf-8")
         key[name] = {"skill": s["skill"], "file": s["file"],
                      "verdict": s["verdict"], "why": s["why"]}

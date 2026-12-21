@@ -9,7 +9,6 @@
   "files": [
     "bin/",
     "skills/",
-    "templates/",
     "examples/",
     "lab/",
     "install.sh",

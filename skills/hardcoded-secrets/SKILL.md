@@ -145,7 +145,7 @@ An `api_key` string is not automatically a leak. Three questions first:
 ```markdown
 ## APK 内硬编码 [服务名] 密钥，可 [影响]
 
-- **Severity**: Critical / High / Medium
+- **Severity**: Critical / High / Medium / Low
 - **Location**: assets/config.json（已脱敏：LTAI****x7Kp）
 - **Type**: 阿里云 AccessKeyId + Secret 配对完整
 

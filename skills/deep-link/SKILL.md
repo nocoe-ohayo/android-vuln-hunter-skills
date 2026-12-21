@@ -124,8 +124,9 @@ A deep link is a remote entry point. The whole audit is one question:
 最高按 Medium 写并标注待验证，Critical 只给已实测、影响明确的。
 
 - **Critical**：链接直达敏感操作无确认（转账、改密）且已实测；OAuth 回调可截获且无 PKCE
-- **High**：参数进 WebView 任意 URL、内部敏感页面未登录直达、
-  文件路径穿越
+- **High**：参数进 WebView 任意 URL（页面还能调 bridge 拿
+  token 的，整条链归 webview-bridge 主报并按它的口径定级，
+  本 skill 只写入口）、内部敏感页面未登录直达、文件路径穿越
 - **Medium**：开放重定向到钓鱼页、非敏感内部页面直达
 - **Low**：scheme 可抢注且有非敏感数据流经；无任何敏感数据
   流经的只写建议，不占 Low 发现位（见 Pitfalls）
@@ -138,7 +139,7 @@ A deep link is a remote entry point. The whole audit is one question:
 ```markdown
 ## Deep Link 参数 [param] 未校验可 [影响]
 
-- **Severity**: High / Medium / Low
+- **Severity**: Critical / High / Medium / Low
 - **Link**: myapp://open/web?url=...（autoVerify: 否）
 - **Entry**: `RouterActivity.java:56`
 

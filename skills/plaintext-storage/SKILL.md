@@ -57,13 +57,17 @@ Storing things locally isn't the bug — storing *what*, readable by
 2. **看存法。** 明文还是加密？用了 Android Keystore 吗
    （EncryptedSharedPreferences 已 deprecated，见到别直接放行，
    看 key 怎么管）？自己写的"加密"是不是硬编码 key 的 AES
-   （联动 hardcoded-secrets，那等于没加密，只是编码）。
+   （那等于没加密，算法/key 归 crypto-misuse 主报；同一把 key
+   还能冒充服务端才联动 hardcoded-secrets）。
    SQLite 有没有 SQLCipher，key 存在哪。
 3. **看谁能读。**
    - `allowBackup=true`（或没写，默认 true）→ 看云备份与 D2D
      传输规则能不能带走；targetSdk ≥ 31 非 debuggable 包
      adb backup 基本不可用，别拿它当证据
-   - 文件建在外部存储（`/sdcard/`）→ 任何有存储权限的 App 都能读
+   - 文件建在共享外部存储（`/sdcard/` 公共目录）→ 其他 App 能不能
+     读看 Android 版本和存储权限：老版本/有存储权限时能读，
+     分区存储后公共目录也不是人人可读，别一律写「任何 App 可读」；
+     `Android/data/<pkg>/` 这种 App 专属外部目录新系统别人读不了
    - `MODE_WORLD_READABLE` 之类老写法 → 看 minSdk/targetSdk
      还能不能生效，能生效才报
    - 日志：`Log.d` 打 token/密码，release 包没关 → 其他 App
@@ -90,7 +94,9 @@ Storing things locally isn't the bug — storing *what*, readable by
 - **WebView 的 localStorage / cookie。** H5 登录态存在 WebView
   数据目录里，同样能被备份带走，经常被漏查。
 - **删除不等于擦除。** 退出登录只删 token 不删用户信息缓存，
-  换账号后还能看到上一个人的数据，这类算信息泄露。
+  换账号后还能看到上一个人的数据，这类算信息泄露。归属：
+  账号切换残留归 auth-session 主报，本 skill 只管这些残留
+  存在哪、谁能读，别两边各报一条。
 
 ## False-positive exclusions / 误报排除
 
@@ -126,7 +132,7 @@ Storing things locally isn't the bug — storing *what*, readable by
 ```markdown
 ## 登录 token 明文存储且可通过备份提取
 
-- **Severity**: High / Medium / Low
+- **Severity**: High / Medium / Low / Info
 - **Storage**: shared_prefs/auth.xml，字段 refresh_token 明文
 - **Amplifier**: AndroidManifest allowBackup=true
 

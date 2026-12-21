@@ -81,8 +81,9 @@ biometric prompts that guard the UI but not the data.
    不真执行状态变更动作。
 6. **查账号切换残留。** 登出/换账号后，上一个账号的缓存、
    WebView cookie/localStorage、数据库、推送绑定清没清。
-   残留能被下一个账号看到，就是信息泄露（和
-   plaintext-storage 的「删除不等于擦除」是同一条，报一条）。
+   残留能被下一个账号看到，就是信息泄露。这条归本 skill
+   主报（账号生命周期），残留存在哪、谁能读交叉引用
+   plaintext-storage，不要两边各报一条。
 7. **验证。** 全部用自己的测试账号、只读接口：旧 token 重放、
    登出后请求、refresh token 重放。服务端行为没实测到的，
    写「疑似/待验证」，别替服务端下结论。
@@ -163,7 +164,7 @@ biometric prompts that guard the UI but not the data.
 ```markdown
 ## 登出未吊销 refresh token，旧登录态可继续使用
 
-- **Severity**: High / Medium / Low
+- **Severity**: Critical / High / Medium / Low
 - **Code**: `AuthManager.java:210` logout() 只清本地 flag，
   未调用吊销接口，refresh token 保留在本地
 - **Lifetime**: refresh token 有效期 180 天，不轮换

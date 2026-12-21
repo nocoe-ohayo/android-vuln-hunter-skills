@@ -7,7 +7,9 @@ public void unzipTheme(InputStream in, File destDir) throws IOException {
     while ((entry = zip.getNextEntry()) != null) {
         File out = new File(destDir, entry.getName());
         // 规范化后必须还在目标目录里, 否则整包拒绝
-        if (!out.getCanonicalPath().startsWith(destPath + File.separator)) {
+        String outPath = out.getCanonicalPath();
+        if (!outPath.equals(destPath)
+                && !outPath.startsWith(destPath + File.separator)) {
             throw new IOException("bad entry: " + entry.getName());
         }
         if (entry.isDirectory()) { out.mkdirs(); continue; }

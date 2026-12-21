@@ -10,6 +10,9 @@ public class MainActivity extends Activity {
     }
 }
 public class ProfileService extends Service {
-    @Override public IBinder onBind(Intent i) { return binder; }
+    @Override public IBinder onBind(Intent i) {
+        enforceCallingPermission("com.example.permission.SYNC", null);
+        return binder;
+    }
     // 系统已按 signature 权限拦掉非同签名调用者, 接口内只回自己的资料
 }

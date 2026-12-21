@@ -68,9 +68,11 @@ job is to separate open doors from exploitable ones.
    - Intent 重定向：把外部传来的 Intent 直接 `startActivity` /
      `startService`，等于帮攻击者打开内部未导出组件
    - Provider：无权限可查的 provider 里有没有 token、聊天记录、文件路径；
-     `openFile` 拼路径的查目录穿越（`../`）
+     `openFile` 拼路径的查目录穿越（`../`）——paths/openFile 那条
+     归 fileprovider 主报，本 skill 只记入口
    - Service/Binder：AIDL 接口方法有没有校验调用者，敏感方法
-     （装包、下载、改设置）裸奔是最常见的真漏洞
+     （装包、下载、改设置）裸奔是最常见的真漏洞——判定和定级
+     归 ipc-binder 主报，本 skill 只记「它导出了」这个入口
    - Receiver：收到广播就执行动作（下载、安装、改配置）且不验来源
 4. **验证，不要猜。** adb 命令只能证明入口存在（shell 身份），
    如 `adb shell am start -n pkg/.SomeActivity --es key value`；
@@ -136,8 +138,9 @@ job is to separate open doors from exploitable ones.
 
 - **Critical**：无权限远程/本地触发特权操作（静默装包、改系统设置）、
   provider 泄露 token/凭据
-- **High**：Intent 重定向到内部敏感组件、provider 目录穿越读任意文件、
-  Binder 敏感方法裸奔
+- **High**：Intent 重定向到内部敏感组件、无权限 provider 查到
+  敏感数据（目录穿越读文件归 fileprovider、Binder 裸奔归
+  ipc-binder 定级，别在这儿重复抬级）
 - **Medium**：导出组件泄露非敏感内部数据、需用户交互的劫持
 - **Low**：导出但影响有限（打开内部页面、触发无害动作）
 
@@ -149,7 +152,7 @@ job is to separate open doors from exploitable ones.
 ```markdown
 ## [组件名] [一句话问题]
 
-- **Severity**: High / Medium / Low
+- **Severity**: Critical / High / Medium / Low
 - **Component**: com.example.app/.SomeService (exported=true, targetSdk 34)
 - **Permission**: 无 / normal 级（等于没锁）
 

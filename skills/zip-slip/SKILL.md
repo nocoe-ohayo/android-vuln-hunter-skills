@@ -127,7 +127,7 @@ load or execute them afterwards?**
 ```markdown
 ## [功能] 解压路径穿越可覆盖 [目标文件]
 
-- **Severity**: High / Medium / Low
+- **Severity**: Critical / High / Medium / Low
 - **Entry**: 离线包下载后解压，URL 可由 deep link 指定
 - **Code**: `UnzipUtil.java:58` 直接 `new File(dir, entry.getName())`
 

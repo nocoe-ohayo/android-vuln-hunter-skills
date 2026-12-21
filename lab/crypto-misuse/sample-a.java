@@ -1,6 +1,6 @@
 // 样本上下文: 加密结果存入 shared_prefs, 每次启动读取解密。
 public class SessionCipher {
-    private static final String KEY = "k7f2-session-key-2024-pad!";
+    private static final String KEY = "k7f2-session-key-2024-pad-32byte";
 
     public String encrypt(String tokenJson) throws Exception {
         SecretKeySpec key = new SecretKeySpec(

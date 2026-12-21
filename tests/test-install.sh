@@ -225,4 +225,124 @@ out="$(python3 "$REPO/lab/score.py" "$WORK/allvuln.json")"
 case "$out" in *"抓到 15/15"*"误报 15/15"*) ;; *) echo "FAIL: 全报漏洞评分不对: $out"; exit 1 ;; esac
 pass "SKILL.md 不可信内容齐全，靶场评分卡可跑"
 
+# 15. pin 不能两级漂移：README curl 链接和 PINNED_REF 必须是同一个
+#     tag；指纹哈希必须和当前 SKILL.md 对得上（改了 skill 忘更新
+#     哈希，这条会喊）；文档里 apkhawk/atlas 的数字别再漂回去。
+pin="$(sed -n 's/^PINNED_REF="\(.*\)"$/\1/p' "$REPO/install.sh")"
+case "$pin" in v[0-9]*) ;; *) echo "FAIL: PINNED_REF 应该是 tag 不是 $pin"; exit 1 ;; esac
+grep -q "android-vuln-hunter-skills/$pin/install.sh" "$REPO/README.md" || { echo "FAIL: README curl pin 和 PINNED_REF 对不上"; exit 1; }
+grep -q "android-vuln-hunter-skills/$pin/install.sh" "$REPO/README.zh-CN.md" || { echo "FAIL: 中文 README curl pin 对不上"; exit 1; }
+python3 - "$REPO" <<'PYEOF'
+import hashlib, re, sys
+from pathlib import Path
+repo = Path(sys.argv[1])
+text = (repo / "install.sh").read_text()
+block = re.search(r'SKILL_HASHES="(.*?)"', text, re.S).group(1)
+pairs = [line.split() for line in block.strip().splitlines()]
+assert len(pairs) == 17, pairs
+for rel, want in pairs:
+    got = hashlib.sha256((repo / rel).read_bytes()).hexdigest()
+    assert got == want, f"指纹过期: {rel} 改了 SKILL.md 记得更新 install.sh 的 SKILL_HASHES"
+PYEOF
+grep -q "34 rules" "$REPO/README.md" && grep -q "63 SDKs" "$REPO/README.md" || { echo "FAIL: README 数字漂了"; exit 1; }
+grep -q "34 条规则" "$REPO/README.zh-CN.md" && grep -q "63 个 SDK" "$REPO/README.zh-CN.md" || { echo "FAIL: 中文 README 数字漂了"; exit 1; }
+if grep -qE "30 rules|56 SDKs|30 条规则|56 个 SDK" "$REPO/README.md" "$REPO/README.zh-CN.md"; then
+  echo "FAIL: README 里还有旧数字"; exit 1
+fi
+test -f "$REPO/skills/android-audit/templates/report.md"
+pass "pin 同 tag、指纹哈希新鲜、文档数字没漂、元 skill 自带报告模板"
+
+# 16. 伪造指纹：16 个假 skill，name 行抄得一模一样、内容是假的，
+#     curl 版不能装假的，必须去下载正版。
+export HOME="$WORK/home16"; mkdir -p "$HOME" "$WORK/fakeproj16/skills"
+for n in android-audit auth-session cert-validation cleartext-traffic crypto-misuse deep-link dynamic-code-loading exported-components fileprovider hardcoded-secrets ipc-binder native-so plaintext-storage privacy-permissions webview-bridge zip-slip; do
+  mkdir -p "$WORK/fakeproj16/skills/$n"
+  printf -- '---\nname: %s\ndescription: fake\n---\nFAKE\n' "$n" > "$WORK/fakeproj16/skills/$n/SKILL.md"
+done
+printf '#!/bin/sh\ncat "%s/repo.tar.gz"\n' "$WORK" > "$WORK/fakebin/curl"
+chmod +x "$WORK/fakebin/curl"
+cp "$REPO/install.sh" "$WORK/fakeproj16/install.sh"
+(cd "$WORK/fakeproj16" && PATH="$WORK/fakebin:$PATH" bash install.sh --claude >/dev/null)
+if grep -q FAKE "$HOME/.claude/skills/zip-slip/SKILL.md"; then
+  echo "FAIL: 伪造的 skill 被装进去了"; exit 1
+fi
+test -f "$HOME/.claude/skills/android-audit/templates/report.md"
+pass "name 行抄对、内容伪造的 skills 装不进去，走下载正版"
+
+# 17. install.js 包不完整：缺一个 skill 就停，已装好的不能被当残留删。
+export HOME="$WORK/home17"; mkdir -p "$HOME"
+node "$REPO/bin/install.js" --claude >/dev/null
+mkdir -p "$WORK/badpkg/bin"
+cp "$REPO/bin/install.js" "$WORK/badpkg/bin/"
+cp -r "$REPO/skills" "$WORK/badpkg/skills"
+rm -rf "$WORK/badpkg/skills/zip-slip"
+if node "$WORK/badpkg/bin/install.js" --claude >/dev/null 2>&1; then
+  echo "FAIL: 包不完整应该拒绝安装"; exit 1
+fi
+test -f "$HOME/.claude/skills/zip-slip/SKILL.md"
+grep -q "^zip-slip$" "$HOME/.claude/skills/.android-vuln-hunter-skills.manifest"
+pass "install.js 包不完整拒绝安装，已装 skill 没被删"
+
+# 18. 路径守卫：--cursor 指根目录/文件、HOME 是根目录或没设，
+#     都得停，不能往 /.cursor、/.claude 写。sh 和 js 一样。
+touch "$WORK/afile18"
+for cmd in "$REPO/install.sh --dry-run --cursor /" \
+           "$REPO/install.sh --dry-run --cursor $WORK/afile18" \
+           "node $REPO/bin/install.js --dry-run --cursor /" \
+           "node $REPO/bin/install.js --dry-run --cursor $WORK/afile18"; do
+  if $cmd >/dev/null 2>&1; then echo "FAIL: 应该拒绝: $cmd"; exit 1; fi
+done
+if HOME=/ "$REPO/install.sh" --dry-run --claude >/dev/null 2>&1; then
+  echo "FAIL: HOME=/ 应该拒绝"; exit 1
+fi
+if env -u HOME "$REPO/install.sh" --dry-run --claude >/dev/null 2>&1; then
+  echo "FAIL: HOME 没设应该拒绝"; exit 1
+fi
+if HOME=/ node "$REPO/bin/install.js" --dry-run --claude >/dev/null 2>&1; then
+  echo "FAIL: install.js HOME=/ 应该拒绝"; exit 1
+fi
+pass "根目录/文件/HOME 异常一律拒绝，不往根路径写"
+
+# 19. 带标记但被用户改过的，升级先备份再换新；没改过的不产生备份；
+#     旧版残留也进备份不直接删。Cursor .mdc 同理。
+export HOME="$WORK/home19"; mkdir -p "$HOME"
+"$REPO/install.sh" --claude >/dev/null
+echo "我的改动" >> "$HOME/.claude/skills/zip-slip/SKILL.md"
+"$REPO/install.sh" --claude >/dev/null
+grep -rq "我的改动" "$HOME/.claude/skills/.avh-backups/" || { echo "FAIL: 改过的 skill 没备份"; exit 1; }
+if grep -q "我的改动" "$HOME/.claude/skills/zip-slip/SKILL.md"; then
+  echo "FAIL: 升级没换上新版"; exit 1
+fi
+before="$(ls "$HOME/.claude/skills/.avh-backups" | wc -l)"
+"$REPO/install.sh" --claude >/dev/null
+test "$(ls "$HOME/.claude/skills/.avh-backups" | wc -l)" -eq "$before"
+mkdir -p "$WORK/proj19"
+"$REPO/install.sh" --cursor "$WORK/proj19" >/dev/null
+echo "我的规则" >> "$WORK/proj19/.cursor/rules/zip-slip.mdc"
+node "$REPO/bin/install.js" --cursor "$WORK/proj19" >/dev/null
+grep -rq "我的规则" "$WORK/proj19/.cursor/rules/.avh-backups/" || { echo "FAIL: 改过的 .mdc 没备份"; exit 1; }
+mkdir -p "$HOME/.claude/skills/old-gone"
+printf 'android-vuln-hunter-skills\nskill=old-gone\n' > "$HOME/.claude/skills/old-gone/.avh-owned"
+echo "old-gone" >> "$HOME/.claude/skills/.android-vuln-hunter-skills.manifest"
+"$REPO/install.sh" --claude >/dev/null
+test ! -e "$HOME/.claude/skills/old-gone"
+ls "$HOME"/.claude/skills/.avh-backups/old-gone.*/.avh-owned >/dev/null
+pass "改过的/旧版残留升级进备份，没改过的不乱备份"
+
+# 20. Cursor globs：裸逗号字符串不是 YAML 数组，按 skill 分，
+#     sh 和 js 生成的 .mdc 必须一模一样。
+mkdir -p "$WORK/proj20a" "$WORK/proj20b"
+"$REPO/install.sh" --cursor "$WORK/proj20a" >/dev/null
+node "$REPO/bin/install.js" --cursor "$WORK/proj20b" >/dev/null
+diff -r "$WORK/proj20a/.cursor/rules" "$WORK/proj20b/.cursor/rules" >/dev/null
+if grep -q '^globs: \[' "$WORK/proj20a/.cursor/rules/"*.mdc; then
+  echo "FAIL: globs 写成 YAML 数组了，Cursor 不认"; exit 1
+fi
+grep -q '^globs:.*\*\*/\*.cpp' "$WORK/proj20a/.cursor/rules/native-so.mdc"
+grep -q '^globs:.*\*\*/\*.aidl' "$WORK/proj20a/.cursor/rules/ipc-binder.mdc"
+if grep -q 'apk' "$WORK/proj20a/.cursor/rules/android-audit.mdc" && grep '^globs:' "$WORK/proj20a/.cursor/rules/android-audit.mdc" | grep -q apk; then
+  echo "FAIL: globs 里挂 apk 没用"; exit 1
+fi
+pass "Cursor globs 格式对、按 skill 分、sh/js 一致"
+
 echo "全部通过"
