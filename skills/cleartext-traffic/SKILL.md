@@ -1,0 +1,107 @@
+---
+name: cleartext-traffic
+description: Audit Android network security config, cleartext HTTP usage, and TLS certificate validation in an APK or decompiled source. Use when asked to check cleartext traffic, MITM exposure, certificate pinning, or trust manager issues. Distinguishes config flags from actual sensitive data over HTTP.
+---
+
+# Cleartext & TLS Audit / 明文流量与证书校验审计
+
+`usesCleartextTraffic="true"` 只是故事的开头，不是结论。真正要回答
+的是：**什么数据在走明文 / 弱校验的通道，中间人能拿到什么？**
+只报 flag 不报数据流的报告，厂商看都不看。
+
+The flag is the beginning of the story, not the finding. Answer this:
+**what data travels over the weak channel, and what does a MITM get?**
+
+## When to use / 触发条件
+
+- 审计明文流量、network security config、证书校验、证书锁定
+- 怀疑中间人攻击、抓包能看到敏感数据
+- App 里有 HTTP 接口、WebView 加载 HTTP 页面、SDK 回传走 HTTP
+
+## Workflow / 审计流程
+
+1. **先看配置层。** manifest 的 `usesCleartextTraffic`、
+   `networkSecurityConfig` 指向的 XML：
+   - 全局 cleartext 开了，还是只对个别域名开？
+   - `trust-anchors` 里有没有信任用户 CA（`<certificates src="user"/>`）
+     ——信任用户 CA 意味着装个证书就能抓包，release 包里出现这个
+     基本是调试配置忘了删
+   - 有没有 pin-set（证书锁定），pin 的是主域名还是摆设
+2. **再看代码层，别停在配置。**
+   - grep `http://` 硬编码地址，逐个看传什么数据
+   - 自定义 TrustManager：`checkServerTrusted` 空实现 =
+     证书校验不存在，这是比 cleartext 更严重的发现
+   - HostnameVerifier 返回 true 的同理
+   - OkHttp 的 `certificatePinner` 配了没有、pin 错了会不会降级
+   - WebView 的 `onReceivedSslError` proceed（联动 webview-bridge）
+3. **给每条弱通道标数据敏感度：**
+   - 登录凭据、token、支付信息走明文/弱校验 → 高危起步
+   - 个人信息（手机号、位置、设备标识）→ 中高
+   - 公开内容（图片、公告）→ 低或只写建议
+   - 注意 SDK 的回传：统计/广告 SDK 走 HTTP 回传设备信息，
+     归属要写清是哪个 SDK（cn-sdk-atlas 能帮你认）
+4. **验证。** 有条件就本地抓包验证（自己的设备/模拟器 + mitmproxy），
+   截图留证：请求 URL、明文参数。没条件抓包的，把代码证据贴全：
+   URL 构造 → 参数组装 → 发送，证明敏感数据确实走这条通道。
+
+## Pitfalls / 踩坑记录
+
+- **targetSdk ≥ 28 默认禁明文，但显式开回来的人很多。**
+  看到 `usesCleartextTraffic="true"` 先别激动，继续追：到底哪些
+  请求在用 HTTP？全是图片的话严重程度完全不同。
+- **network config 只配了一半。** base-config 禁明文，
+  domain-config 给某个域名开了口子——那个域名往往是老接口，
+  传的数据反而更敏感。逐个 domain 看。
+- **信任用户 CA 是 release 包的常见事故。** 开发时为了抓包加的
+  `<certificates src="user"/>`，打包时忘了去掉。这一条单独就值得报，
+  因为它让任何能装证书的人（企业 MDM、恶意描述文件）都能中间人。
+- **Pin 了但 pin 的是错的。** pin-set 里写的是过期证书或测试环境
+  域名，线上请求全部走 fallback 不校验——看着有锁定，其实没有。
+  有条件验证就验证，别只看配置存在。
+- **HTTP 跳转 HTTPS 不等于安全。** 第一个请求是明文的，
+  中间人可以在跳转前就注入内容或窃取请求头里的 token。
+
+## False-positive exclusions / 误报排除
+
+- cleartext 开启但所有实际请求都是 HTTPS，HTTP 只出现在注释/
+  测试代码/无害的公开资源 → 降为建议，不报漏洞
+- 明文通道只传公开数据且无凭据、无个人信息 → 低或不报
+- 调试配置只在 debug 包存在，release 包已移除 → 不报
+  （先确认审的是 release）
+- SDK 的 HTTP 回传只含匿名统计且厂商已声明 → 标注归属，降级
+
+## Evidence requirements / 证据要求
+
+1. 配置证据：manifest / network config 片段
+2. 代码证据：HTTP URL 或弱校验 TrustManager 的位置和实现
+3. 数据证据：这条通道传什么（参数名、数据敏感度），抓包截图优先
+4. 影响范围：哪些接口/域名受影响，是全局还是个别域名
+
+## Severity guide / 严重程度
+
+- **Critical**：凭据/token 走明文或空校验 TrustManager 且可中间人
+- **High**：个人信息明文传输；信任用户 CA + 敏感接口；
+  SSL proceed 加载登录态页面
+- **Medium**：非敏感个人信息明文；个别域名 cleartext 传业务数据
+- **Low**：公开数据明文、配置不规范但无敏感数据流
+
+## Report template / 报告模板
+
+```markdown
+## [接口/域名] 明文传输 [敏感数据]
+
+- **Severity**: High / Medium / Low
+- **Config**: usesCleartextTraffic=true（AndroidManifest.xml）
+- **Endpoint**: http://api.example.com/login
+
+### 证据
+登录请求将手机号与密码以明文 POST 发送，见 `LoginApi.java:42`
+及抓包截图。同一 Wi-Fi 下的攻击者可直接读取。
+
+### 影响
+中间人可窃取账号凭据，导致账号接管。
+
+### 修复建议
+全站 HTTPS；移除 cleartext 配置；network config 不要信任用户 CA；
+敏感域名考虑证书锁定。
+```

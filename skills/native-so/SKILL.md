@@ -1,0 +1,104 @@
+---
+name: native-so
+description: Audit Android native libraries (.so) in an APK — exported JNI surface, unsafe parsing, hardcoded secrets in native code, missing hardening flags, and 16KB page alignment. Use when asked to check .so files, JNI, native code, or NDK security. Distinguishes real native attack surface from a bundled library nobody can reach.
+---
+
+# Native .so Audit / Native 库审计
+
+APK 里塞几个 so 是常态，审计时最容易两个极端：要么全跳过
+"native 看不懂"，要么见 so 就报。研究员的做法是先问：
+**这个 so 谁能调到、处理什么输入、编译时加没加固。**
+够不着的 so，写得再烂也只是摆设。
+
+Don't skip .so files, and don't report them on sight either. Ask who
+can reach the native code, what input it parses, and how it was built.
+
+## When to use / 触发条件
+
+- APK 里有 `lib/` 下的 so，尤其自研的（非知名第三方库）
+- JNI 方法处理外部输入：文件解析、音视频、加解密、协议
+- 怀疑 native 层内存问题、密钥藏在 so 里、加固缺失
+
+## Workflow / 审计流程
+
+1. **先盘点。** 列出所有 so：名字、大小、架构（arm64/armeabi）。
+   分清哪些是知名第三方（openssl、ffmpeg、webrtc…）哪些是自研。
+   自研 so 优先看，第三方看版本旧不旧、有没有已知 CVE。
+2. **找 JNI 入口。** grep Java 层 `native` 方法声明和
+   `System.loadLibrary`，逐个看参数：外部可控的字符串/字节数组
+   进 native 后怎么用。处理文件格式解析（图片、音视频、压缩包）
+   的入口风险最高——输入完全由攻击者构造。
+3. **查字符串和密钥。** `strings` 扫一遍 so：硬编码密钥、token、
+   后门 URL、调试日志。很多人把密钥从 Java 挪到 native 就觉得
+   安全了，其实只是换了个地方放，strings 一把梭。判定标准
+   同 hardcoded-secrets：真密钥还是公开标识。
+4. **查编译加固。** 看 ELF 的保护：NX（GNU_STACK 不可执行）、
+   RELRO、Stack Canary（`__stack_chk_fail` 符号）、PIE。
+   这些是"出事时能不能利用"的放大器，单独缺失不算漏洞，
+   但和内存问题叠在一起时严重程度要上调。
+5. **查 16KB page 对齐。** Google Play 2025 年起要求 so 的
+   LOAD 段按 16KB 对齐，不对齐的在新设备上直接加载失败。
+   这不是漏洞，是上架和兼容性问题，但审计时顺手查了能帮
+   开发者大忙，报告里单独标注。
+6. **验证。** 内存类问题用畸形输入喂 JNI 入口，看崩不崩、
+   崩在哪（logcat 的 tombstone）。只在自己设备/模拟器上喂
+   自己构造的样本，不做利用开发，崩溃证据足够定级。
+
+## Pitfalls / 踩坑记录
+
+- **符号没 strip 不等于漏洞。** 函数名全暴露方便逆向，
+  但这只是信息面问题，别当高危报；和密钥硬编码叠加时才有分量。
+- **第三方库版本旧要查可达性。** ffmpeg 老版本有 CVE，
+  但 App 只用它转码自己录的视频，攻击者喂不进文件，
+  实际风险要打折。先确认输入可达再报。
+- **JNI 层信任 Java 层校验。** Java 层查过长度、native 直接
+  memcpy——但如果 JNI 方法是 public 的、或能被其他组件
+  间接触发，校验就可能被绕。看入口的实际可达路径。
+- **加固壳的 so 不是自研代码。** 360/乐固/爱加密的壳 so
+  结构特殊，strings 扫出来一堆乱码是正常的，别把壳的
+  行为当 App 的问题报。归属写清。
+- **只看 arm64 漏了其他架构。** 同一个库不同架构的 so
+  可能版本不一致，老架构的那个没更新。盘点时按架构对照。
+
+## False-positive exclusions / 误报排除
+
+- 知名第三方库、版本较新、输入不可达 → 不报
+- so 里只有公开标识/算法常量，无真密钥 → 不报
+- 加固缺失但无已知内存问题 → 低或仅作建议
+- 符号未 strip 单独出现 → 建议项，不算漏洞
+
+## Evidence requirements / 证据要求
+
+1. 盘点证据：so 列表、自研/第三方判定依据
+2. 入口证据：JNI 方法签名、输入可控性说明
+3. 问题证据：strings 命中的密钥（打码）、加固检查输出、
+   畸形输入崩溃的 tombstone
+4. 可达性证据：攻击者如何把输入送到该入口
+
+## Severity guide / 严重程度
+
+- **Critical**：外部输入可达的 native 解析入口可稳定崩溃/疑似内存破坏
+- **High**：so 内硬编码真密钥，或老版本库 CVE 且输入可达
+- **Medium**：加固多项缺失叠加潜在内存问题，或密钥为内部接口凭证
+- **Low**：符号未 strip、16KB 对齐等兼容/信息面问题
+
+## Report template / 报告模板
+
+```markdown
+## [so 名] JNI 入口处理外部文件时 [崩溃/密钥泄露]
+
+- **Severity**: High / Medium / Low
+- **Library**: lib/arm64-v8a/libxxx.so（自研，符号未 strip）
+- **Entry**: `NativeBridge.parseFile(byte[])`，文件来自分享导入
+
+### 证据
+构造畸形样本导入后进程崩溃，tombstone 显示崩在 libxxx.so
+偏移 0xXXXX（见日志）；或 strings 检出硬编码密钥（打码）。
+
+### 影响
+攻击者构造文件诱导用户打开即可触发崩溃，存在内存破坏可能。
+
+### 修复建议
+native 层做长度/边界校验；密钥移出客户端；开启
+canary/RELRO 并 strip 符号；第三方库升级到修复版本。
+```
