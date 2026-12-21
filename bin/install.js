@@ -9,6 +9,7 @@
 // 删东西只认标记（skill 目录里的 .avh-owned / .mdc 里的 avh-owned 注释）。
 // 零依赖，Node >= 16.7（fs.cpSync 是 16.7 才有的）。
 'use strict';
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -146,12 +147,34 @@ function mergedManifest(dest, names) {
   const keep = manifestEntries(dest).filter((n) => EXPECTED.includes(n));
   return [...new Set([...keep, ...names])];
 }
+// 临时文件必须随机名 + wx 独占创建。以前是 .avh-manifest.<pid>.tmp
+// 这种可预测名字，writeFileSync 还会顺着预埋的符号链接写到别处去
+// （install.sh 那边用 mktemp 本来就没这问题，这边补齐）。
+function writeFileAtomic(dest, fileName, content) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const tmp = path.join(dest,
+      `.avh-tmp.${crypto.randomBytes(8).toString('hex')}`);
+    try {
+      fs.writeFileSync(tmp, content, { flag: 'wx' });
+    } catch (e) {
+      if (e.code === 'EEXIST') continue;
+      throw e;
+    }
+    try {
+      fs.renameSync(tmp, path.join(dest, fileName));
+    } catch (e) {
+      try { fs.unlinkSync(tmp); } catch {}
+      throw e;
+    }
+    return;
+  }
+  throw new Error(`临时文件一直撞名，写不了 ${path.join(dest, fileName)}`);
+}
 function writeManifest(dest, names) {
   // 先写临时文件再 rename：直接截断写一半被杀，manifest 就成
   // 半截的，卸载找不全；rename 换名也不顺着符号链接写。
-  const tmp = path.join(dest, `.avh-manifest.${process.pid}.tmp`);
-  fs.writeFileSync(tmp, `# ${OWNER_ID} manifest v1\n` + names.join('\n') + '\n');
-  fs.renameSync(tmp, path.join(dest, MANIFEST));
+  writeFileAtomic(dest, MANIFEST,
+    `# ${OWNER_ID} manifest v1\n` + names.join('\n') + '\n');
 }
 
 // 挪进 .avh-backups/ 备份，不删。没标记的、改过的、旧版残留都走这儿。
@@ -385,7 +408,9 @@ function installHome(tool, dest) {
     // 源包文件集已验过、不该有 marker；万一竞态塞进同名链接，
     // 先删链接本身再写，绝不顺着它写到别处。
     fs.rmSync(path.join(p, MARKER), { force: true });
-    fs.writeFileSync(path.join(p, MARKER), `${OWNER_ID}\nskill=${name}\n`);
+    // wx: 删完到写之间有人塞一条同名链接进来也不能顺着它写。
+    fs.writeFileSync(path.join(p, MARKER),
+      `${OWNER_ID}\nskill=${name}\n`, { flag: 'wx' });
   }
   writeManifest(dest, mergedManifest(dest, names));
   console.log(`✓ ${tool}: 已装 ${names.length} 个 skill 到 ${dest}`);
@@ -447,7 +472,7 @@ function installCursor(dest) {
         backupMove(p, dest, `${name}.mdc`, '带我们的标记但你改过');
       }
     }
-    fs.writeFileSync(p, mdc);
+    writeFileAtomic(dest, `${name}.mdc`, mdc);  // 别直写，崩一半留半截 .mdc
   }
   writeManifest(dest, mergedManifest(dest, names));
   console.log(`✓ Cursor: 已装 ${names.length} 条规则到 ${dest}`);
@@ -502,7 +527,7 @@ function uninstallGeneric(tool, dest, suffix, kind) {
 // ---- 参数解析（先验完再装，别装一半才发现参数打错） ----
 
 const args = process.argv.slice(2);
-const targets = [];  // {kind, arg}
+let targets = [];  // {kind, arg}
 function addTarget(kind, arg) {
   if (!targets.some((t) => t.kind === kind && t.arg === (arg || ''))) {
     targets.push({ kind, arg: arg || '' });
@@ -544,7 +569,8 @@ for (let i = 0; i < args.length; i++) {
     const names = (v || '').split(',').map((x) => x.trim()).filter(Boolean);
     const bad = names.filter((n) => !EXPECTED.includes(n));
     if (!names.length || bad.length) { console.error(`--only 不对: ${bad.join(',') || '(空)'}，先 --list 看名字`); process.exit(1); }
-    selected = [...new Set(names)];
+    // --only 可以重复给，取并集；以前后一个覆盖前一个。
+    selected = [...new Set([...(selected || []), ...names])];
   } else if (a === '--agents' || a.startsWith('--agents=')) {
     const v = a === '--agents' ? args[++i] : a.slice(9);
     // 空 --agents 必须报错：以前一个 target 都不加，配 --uninstall
@@ -563,6 +589,13 @@ for (let i = 0; i < args.length; i++) {
   else if (a === '--help' || a === '-h') { usage(); process.exit(0); }
   else { console.error(`不认识的参数: ${a}`); usage(); process.exit(1); }
 }
+// --agents cursor 是没写目录的占位目标；同命令里有显式
+// --cursor <项目> 时占位让位，不然当前目录和项目各装一份。
+if (targets.some((t) => t.kind === 'cursor' && t.arg)) {
+  targets = targets.filter((t) => t.kind !== 'cursor' || t.arg);
+}
+// --only 全选 16 个（不管顺序）就是全量，卸载时旧残留也该清。
+if (selected && selected.length === EXPECTED.length) selected = null;
 if (targets.length === 0) {
   if (uninstall) { addTarget('claude'); addTarget('codex'); }
   else { usage(); process.exit(1); }
@@ -591,6 +624,9 @@ for (const t of targets) {
     }
   }
 }
+// 同一个目标目录写两遍（--cursor proj --cursor ./proj）只跑一次。
+targets = targets.filter((t, i) =>
+  targets.findIndex((u) => u.dest === t.dest) === i);
 for (const t of targets) {
   if (t.kind === 'cursor') preflightCursor(t.project, t.dest);
   else preflightHome(t.dest);

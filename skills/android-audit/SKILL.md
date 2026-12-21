@@ -218,7 +218,8 @@ apkhawk app.apk --format json > apkhawk.json
   `triage_batch` 输入（`reports` 数组）：`title` 原样，
   `summary` 用 detail，`component`/`componentType` 用
   location，`impact` 用 severity（none/low/medium/high/
-  critical），`exploitability` 按实测程度填
+  critical；findings 里的 info 映射成 none，别原样塞），
+  `exploitability` 按实测程度填
   theoretical/poc/functional/weaponized，`exported`、
   `permissionGuard`、`requiresUserInteraction`、
   `privilegeEscalation`、`persistent` 按证据填布尔值。

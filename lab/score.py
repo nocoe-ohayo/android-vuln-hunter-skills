@@ -73,17 +73,36 @@ def check(samples):
         if verdicts != ["clean", "vuln"]:
             problems.append(f"{skill}: 应有一真一假两个样本, 现在是 {verdicts}")
     listed = {s["file"] for s in samples}
-    for f in LAB.glob("*/*"):
-        if "__pycache__" in f.parts or f.parent.name == "results":
+    # 递归扫:以前只看 lab/*/* 一层,嵌套目录里或 lab 根目录下的
+    # 野样本查不出来,盲测包也不会带它,靶场就悄悄对不上了。
+    known_top = {"README.md", "expected.json", "score.py", "blind.py",
+                 "verdicts.template.json"}
+    for f in LAB.rglob("*"):
+        if f.is_dir() and not f.is_symlink():
+            continue
+        rel_parts = f.relative_to(LAB).parts
+        if "__pycache__" in rel_parts or rel_parts[0] == "results":
             continue  # results/ 是已发布的实测结果,不是样本
+        if len(rel_parts) == 1 and rel_parts[0] in known_top:
+            continue
         rel = f.relative_to(ROOT).as_posix()
         if rel not in listed:
             problems.append(f"没登记进 expected.json 的样本: {rel}")
     return problems
 
 
+def _no_dup_keys(pairs):
+    obj = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError(f"JSON 里 {k} 重复出现了")
+        obj[k] = v
+    return obj
+
+
 def load_verdicts(path):
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    data = json.loads(Path(path).read_text(encoding="utf-8"),
+                      object_pairs_hook=_no_dup_keys)
     if isinstance(data, dict) and "verdicts" in data:
         data = data["verdicts"]
     if isinstance(data, list):
@@ -92,6 +111,10 @@ def load_verdicts(path):
             if not isinstance(item, dict) or "file" not in item \
                     or "verdict" not in item:
                 raise ValueError(f"verdicts 列表项格式不对: {item!r}")
+            if item["file"] in items:
+                # 同一样本两条结论,以前后写静默覆盖先写,分打错了
+                # 还看不出来。blind.py 那边早修了,这边补齐。
+                raise ValueError(f"verdicts 里 {item['file']} 出现多次")
             items[item["file"]] = item["verdict"]
         data = items
     if not isinstance(data, dict):

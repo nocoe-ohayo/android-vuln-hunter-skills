@@ -28,7 +28,7 @@ CALLER_PWD="$PWD"  # 先记下调用者在哪，cd 之后 OLDPWD 不可靠。别
 # 可以提前定好：README 的 curl 链接和这里写同一个 tag，发版时
 # 给那个 commit 打上同名 tag 推上去，两边就严丝合缝。
 # 想再加一层校验的，设 AVH_TARBALL_SHA256=<哈希> 会在解压前比对。
-PINNED_REF="v1.1.1"
+PINNED_REF="v1.1.2"
 
 # 身边 skills/ 的内容指纹。只查 frontmatter 的 name: 行太弱了，
 # 谁都能照着抄 16 行假的出来，curl 版在别人项目目录里一跑就把
@@ -37,19 +37,19 @@ PINNED_REF="v1.1.1"
 # 「不是我们的」跑去下载。tests 里有一条专门查这个，忘了更新
 # 测试会喊。重新生成就对每个文件跑 sha256sum 抄过来，没啥花活。
 SKILL_HASHES="
-skills/android-audit/SKILL.md 2e17b565c9971997ade4cae8ced53eadd66688a6cf70eb26434a179866b6fdf4
+skills/android-audit/SKILL.md 937a0a341c4f0595dfcc5deeaedeb0f7499fcfb8f542d6edcc3c0d4482f7b03d
 skills/auth-session/SKILL.md bb3831ecb9ab9652c1794361c53c2a56204e329ad89f82e8cfaf971492020c35
 skills/cert-validation/SKILL.md 4a5f64c55d470bc5710ca17aa82ba894484c094854da48ade4303166022e9b47
 skills/cleartext-traffic/SKILL.md 5ddf62379efeec6913788edbd3179f2b110f7b076209d3b533a429089c989fa2
 skills/crypto-misuse/SKILL.md e96c4653ed836df9c99ec4b553df68de826202a34b472d9e60bf21255fb14e3e
 skills/deep-link/SKILL.md b35fedeae5cdd3d5b2785d4618785fc303344d6b4ca4ab19d8661a9822ed761f
 skills/dynamic-code-loading/SKILL.md bb8067de3640e46e253f779dd26914bc34c1f629dec1e51ecda5df0912cc4a50
-skills/exported-components/SKILL.md 0be722cde4861d9df3f6e534a0201c424b90235b4254c12577f0b3916965f613
+skills/exported-components/SKILL.md 94cfaa20bf0ed1fa248a0fcbf01880ba2901f9b2590c4a8ab4b275a5ea18bb1d
 skills/fileprovider/SKILL.md eefbb07abbdd3896e4ffa7a7ed64f45d93e98d69481e37a7fb233c133e9c20f3
-skills/hardcoded-secrets/SKILL.md c053135cb4b2e59df98935fd1991953c8b22137529c710d8402b8b8872a1199c
+skills/hardcoded-secrets/SKILL.md 4c2916552c5dd792156817298b222f24a71ad2650b41a743fb80d9bed6c5a20c
 skills/ipc-binder/SKILL.md 16f38139ef3e3c0fd1087665e72f25fa551f6e8ccecd156ff277dd2ccbe13e0a
 skills/native-so/SKILL.md 83043098fbb0659ce7e73e6d5f837dfbeb8d054234901e60b5922100f7427ace
-skills/plaintext-storage/SKILL.md 7fedbb19ec0a73c3e621f8e1d1d7846cad4bc4e90ce644f186c5fe83b477cfc0
+skills/plaintext-storage/SKILL.md b66cbb5863e6495dbbc85819208d294c5656273d090910d3a797f2fb5847fb1b
 skills/privacy-permissions/SKILL.md afd9626ac3c59a49e4219ec70ab9d26c516cb5a495d6639c4861d36792a745d6
 skills/webview-bridge/SKILL.md a48e2d3af292ae0d2c2aff2034be9d98f273f9a8545ce926218a5b7bdd3285b2
 skills/zip-slip/SKILL.md 3af5337af9ed90583d7327ed4b273c9bdb1ac0a63bf98dffe9105866b63003a9
@@ -112,12 +112,13 @@ while [ $_i -lt ${#_args[@]} ]; do
       add_target cursor "$_arg" ;;
     --list)
       for n in $KNOWN_SKILLS; do echo "$n"; done; exit 0 ;;
-    --version|-v) echo "1.1.1"; exit 0 ;;
+    --version|-v) echo "1.1.2"; exit 0 ;;
     --only|--only=*)
       case "${_args[$_i]}" in --only=*) _v="${_args[$_i]#--only=}" ;;
         *) _i=$((_i + 1)); _v="${_args[$_i]:-}" ;; esac
       case ",$_v," in *,,*) echo "--only 里有空名字: $_v" >&2; exit 1 ;; esac
-      SELECTED=""
+      # --only 可以重复给，取并集。以前后一个把前一个整个覆盖掉，
+      # --only a --only b 只装 b，用户还以为两个都装了。
       for n in $(echo "$_v" | tr ',' ' '); do
         case " $KNOWN_SKILLS " in *" $n "*) ;; *) echo "--only 不对: $n，先 --list 看名字" >&2; exit 1 ;; esac
         case " $SELECTED " in *" $n "*) ;; *) SELECTED="$SELECTED $n" ;; esac
@@ -142,6 +143,33 @@ while [ $_i -lt ${#_args[@]} ]; do
   esac
   _i=$((_i + 1))
 done
+# --agents cursor 给的是个没写目录的占位目标（默认当前目录）。
+# 同一条命令里又显式 --cursor <项目> 时，占位那个就该让位，
+# 不然当前目录和项目目录各装一份。真想两个都装就 --cursor . 写明。
+_has_explicit_cursor=0
+_i=0
+while [ $_i -lt ${#TARGET_KIND[@]} ]; do
+  if [ "${TARGET_KIND[$_i]}" = cursor ] && [ -n "${TARGET_ARG[$_i]}" ]; then
+    _has_explicit_cursor=1
+  fi
+  _i=$((_i + 1))
+done
+if [ "$_has_explicit_cursor" -eq 1 ]; then
+  _kinds=(); _args2=(); _i=0
+  while [ $_i -lt ${#TARGET_KIND[@]} ]; do
+    if [ "${TARGET_KIND[$_i]}" != cursor ] || [ -n "${TARGET_ARG[$_i]}" ]; then
+      _kinds+=("${TARGET_KIND[$_i]}"); _args2+=("${TARGET_ARG[$_i]}")
+    fi
+    _i=$((_i + 1))
+  done
+  TARGET_KIND=("${_kinds[@]}"); TARGET_ARG=("${_args2[@]}")
+fi
+# --only 把 16 个全选了（不管顺序）就是全量。以前只认和名单
+# 一字不差的顺序，反着列全 16 个去卸载，旧版残留会被当成
+# 「没选中的」留下来，manifest 也清不干净。
+if [ -n "$SELECTED" ] && [ "$(echo $SELECTED | wc -w)" -eq 16 ]; then
+  SELECTED="$KNOWN_SKILLS"
+fi
 if [ ${#TARGET_KIND[@]} -eq 0 ]; then
   if [ "$UNINSTALL" -eq 1 ]; then
     add_target claude; add_target codex
@@ -801,6 +829,25 @@ while [ $_i -lt ${#TARGET_KIND[@]} ]; do
   esac
   _i=$((_i + 1))
 done
+
+# 同一个目标目录写了两遍（--cursor proj --cursor ./proj 这种）
+# 只装/卸一次。以前原样跑两遍，卸载第二遍还报找不到 manifest。
+_kinds=(); _args2=(); _dirs=(); _i=0
+while [ $_i -lt ${#TARGET_KIND[@]} ]; do
+  # 逐个比字符串,别用 case 模式:项目路径里带 * [ 这种字符时
+  # 模式匹配会误判成重复/不重复。
+  _dup=0; _j=0
+  while [ $_j -lt ${#_dirs[@]} ]; do
+    [ "${_dirs[$_j]}" = "${TARGET_DIR[$_i]}" ] && _dup=1
+    _j=$((_j + 1))
+  done
+  if [ "$_dup" -eq 0 ]; then
+    _kinds+=("${TARGET_KIND[$_i]}"); _args2+=("${TARGET_ARG[$_i]}")
+    _dirs+=("${TARGET_DIR[$_i]}")
+  fi
+  _i=$((_i + 1))
+done
+TARGET_KIND=("${_kinds[@]}"); TARGET_ARG=("${_args2[@]}"); TARGET_DIR=("${_dirs[@]}")
 
 _i=0
 while [ $_i -lt ${#TARGET_KIND[@]} ]; do

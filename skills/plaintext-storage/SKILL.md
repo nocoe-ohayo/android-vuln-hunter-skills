@@ -79,7 +79,7 @@ Storing things locally isn't the bug — storing *what*, readable by
 ## Android 版本矩阵 / Version notes
 
 - targetSdk ≥ 31（Android 12+）非 debuggable App 的 `adb backup` 基本不可用，别再写「adb backup 可完整导出」。
-- 区分云备份和设备到设备（D2D）传输：`allowBackup=false` 在部分厂商 D2D 下会被忽略，要看 `dataExtractionRules` 里 cloud-backup 与 device-transfer 两段。
+- 区分云备份和设备到设备（D2D）传输：Android 12+ 起 `allowBackup=false` 只关云备份，D2D 传输照样能带走，要看 `dataExtractionRules` 里 cloud-backup 与 device-transfer 两段都关没关，别看到 allowBackup=false 就放行。
 - EncryptedSharedPreferences 已 deprecated，新代码建议 Keystore + 自行封装或 DataStore 加密方案，别把旧 API 当唯一正解。
 
 ## Pitfalls / 踩坑记录

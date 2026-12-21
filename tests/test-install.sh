@@ -464,4 +464,27 @@ if grep -qE "34 条规则|AH080" "$REPO/README.md" "$REPO/README.zh-CN.md" "$REP
 fi
 pass "版本号一致、文档数字没漂"
 
+# 28. 重复 --only 取并集、同一目标写两遍只跑一次、
+#     --agents cursor + --cursor 项目 不装两份、
+#     --only 反序全选 16 个卸载时旧残留也清。
+export HOME="$WORK/home28"; mkdir -p "$HOME"
+out="$("$REPO/install.sh" --dry-run --only zip-slip --only deep-link --claude)"
+case "$out" in *"会把 2 个 skill"*) ;; *) echo "FAIL: sh 重复 --only 没取并集: $out"; exit 1 ;; esac
+out="$(node "$REPO/bin/install.js" --dry-run --only zip-slip --only deep-link --claude)"
+case "$out" in *"已装 2 个"*|*"会把 2 个 skill"*) ;; *) echo "FAIL: js 重复 --only 没取并集: $out"; exit 1 ;; esac
+mkdir -p "$WORK/proj28" "$WORK/cwd28"
+out="$("$REPO/install.sh" --dry-run --cursor "$WORK/proj28" --cursor "$WORK/./proj28")"
+test "$(echo "$out" | grep -c 'Cursor 规则')" -eq 1 || { echo "FAIL: 同一 cursor 目标跑了两遍"; exit 1; }
+out="$(cd "$WORK/cwd28" && node "$REPO/bin/install.js" --dry-run --agents cursor --cursor "$WORK/proj28")"
+test "$(echo "$out" | grep -c 'Cursor 规则')" -eq 1 || { echo "FAIL: --agents cursor 占位没让位"; exit 1; }
+case "$out" in *"$WORK/proj28/.cursor/rules"*) ;; *) echo "FAIL: cursor 装错目录: $out"; exit 1 ;; esac
+"$REPO/install.sh" --claude >/dev/null
+mkdir -p "$HOME/.claude/skills/old-gone28"
+printf 'android-vuln-hunter-skills\nskill=old-gone28\n' > "$HOME/.claude/skills/old-gone28/.avh-owned"
+echo "old-gone28" >> "$HOME/.claude/skills/.android-vuln-hunter-skills.manifest"
+"$REPO/install.sh" --uninstall --claude --only zip-slip,webview-bridge,privacy-permissions,plaintext-storage,native-so,ipc-binder,hardcoded-secrets,fileprovider,exported-components,dynamic-code-loading,deep-link,crypto-misuse,cleartext-traffic,cert-validation,auth-session,android-audit >/dev/null
+test ! -e "$HOME/.claude/skills/old-gone28" || { echo "FAIL: --only 反序全选卸载留了旧残留"; exit 1; }
+test ! -e "$HOME/.claude/skills/.android-vuln-hunter-skills.manifest"
+pass "重复 --only 并集、目标去重、占位让位、全选即全量"
+
 echo "全部通过"

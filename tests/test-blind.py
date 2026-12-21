@@ -11,6 +11,7 @@ BLIND = ROOT / "lab" / "blind.py"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "lab"))
 import blind  # noqa: E402
+import score  # noqa: E402
 
 
 def run(*args):
@@ -36,6 +37,20 @@ def main():
     # interface/enum 声明的名字也要换,不然一样能配对。
     assert "SecretThing" not in blind.scrub_names(
         "interface SecretThing { SecretThing make(); }", 3)
+    # C++ 数字分隔符不是引号:1'000 后面的注释以前原样漏进包里。
+    assert "泄题" not in blind.strip_comments(
+        "int x = 1'000; // 泄题\n", ".cpp")
+    # 文本块里的空行是字符串内容,清理时不能删。
+    assert "\n\n" in blind.strip_comments(
+        'String s = \"\"\"\na\n\nb\n\"\"\";\n', ".java")
+    # XML 属性值里的 <!-- --> 是数据,不是注释。
+    assert "<!-- keep -->" in blind.strip_comments(
+        '<a b="<!-- keep -->"/><!-- drop -->\n', ".xml")
+    # 替换名和样本里已有的类名撞上时,两个类不能并成一个。
+    scrubbed = blind.scrub_names(
+        "class Sample01a {} class Foo { Sample01a x; Foo y; }", 1)
+    assert scrubbed.count("class ") == 2
+    assert len(set(__import__("re").findall(r"class (\w+)", scrubbed))) == 2
 
     with tempfile.TemporaryDirectory() as td:
         pack = Path(td) / "pack"
@@ -111,6 +126,38 @@ def main():
             {"a/sample-01.java": "vuln", "b/sample-01.java": "clean"}))
         r = run("score", "--key", str(key_path), str(dup))
         assert r.returncode == 2, (r.returncode, r.stdout, r.stderr)
+        # --out 是断链:人话拒绝返回 2,不抛栈。
+        dangling = Path(td) / "dangling-pack"
+        dangling.symlink_to(Path(td) / "nowhere")
+        r = run("make", "--out", str(dangling))
+        assert r.returncode == 2 and "Traceback" not in r.stderr, r.stderr
+        # verdicts 里重复 key / 同一样本两条结论:报错,不静默覆盖。
+        dupkey = Path(td) / "dupkey.json"
+        dupkey.write_text('{"sample-01.java": "vuln",'
+                          ' "sample-01.java": "clean"}')
+        r = run("score", "--key", str(key_path), str(dupkey))
+        assert r.returncode == 2, (r.returncode, r.stdout, r.stderr)
+        duplist = Path(td) / "duplist.json"
+        duplist.write_text(json.dumps([
+            {"file": "lab/zip-slip/sample-a.java", "verdict": "vuln"},
+            {"file": "lab/zip-slip/sample-a.java", "verdict": "clean"}]))
+        try:
+            score.load_verdicts(duplist)
+            raise AssertionError("重复条目应该报错")
+        except ValueError:
+            pass
+        # 嵌套目录里的野样本 --check 要查得出来(以前只看一层)。
+        nested = ROOT / "lab" / "zip-slip" / "nested"
+        nested.mkdir(exist_ok=True)
+        try:
+            (nested / "evil.java").write_text("// wild")
+            r = subprocess.run(
+                [sys.executable, str(ROOT / "lab" / "score.py"), "--check"],
+                capture_output=True, text=True)
+            assert r.returncode != 0 and "evil.java" in r.stdout, r.stdout
+        finally:
+            (nested / "evil.java").unlink(missing_ok=True)
+            nested.rmdir()
         # 坏 verdicts 文件:人话报错返回 2,不抛栈。
         bad = Path(td) / "bad.json"
         bad.write_text("{not json")

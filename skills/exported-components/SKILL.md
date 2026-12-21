@@ -82,7 +82,7 @@ job is to separate open doors from exploitable ones.
 
 ## Android 版本矩阵 / Version notes
 
-- targetSdk ≥ 31 带 intent-filter 的组件必须显式写 exported；targetSdk ≥ 34 + Android 14+ 动态注册 Receiver 要显式写 RECEIVER_EXPORTED/NOT_EXPORTED。
+- targetSdk ≥ 31 带 intent-filter 的组件必须显式写 exported；targetSdk ≥ 34 + Android 14+ 动态注册非系统广播的 Receiver 要显式写 RECEIVER_EXPORTED/NOT_EXPORTED（系统广播豁免）。
 - 只听系统保护广播不等于安全：exported=true 时攻击者可发显式 Intent 绕过 action 匹配，要看组件本身导不导出。
 - 顺手查 PendingIntent 是否 mutable/implicit，它能把 App 身份借出去。
 

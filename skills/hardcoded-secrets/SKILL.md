@@ -127,6 +127,9 @@ An `api_key` string is not automatically a leak. Three questions first:
 定级先写前提：攻击者位置、要不要用户交互、要不要登录、验证身份
 （普通 App / adb shell）。前提越苛刻等级越往下压；没实测的发现
 最高按 Medium 写并标注待验证，Critical 只给已实测、影响明确的。
+本 skill 例外一条：完整密钥对已经从包里提取出来、配对和使用位置
+都对上了，这本身就是实证，不需要（也不许）拿它去调生产接口才
+够格定 Critical；没查清的是它权限到底多大时，那部分写待验证。
 
 - **Critical**：云服务完整密钥对（可读写数据/刷付费资源）、
   支付私钥、JWT 签名密钥
