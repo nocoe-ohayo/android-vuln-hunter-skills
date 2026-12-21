@@ -3,10 +3,9 @@
 **让 AI 编程助手像 Android 安全研究员一样审计 APK，而不是只会泛泛而谈。**
 **Teach Claude Code / Codex / Cursor to audit an APK like an Android security researcher, not a generic chatbot.**
 
-![skills](https://img.shields.io/badge/skills-13-blue)
+[![validate](https://github.com/nocoe-ohayo/android-vuln-hunter-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/nocoe-ohayo/android-vuln-hunter-skills/actions/workflows/validate.yml)
 ![license](https://img.shields.io/badge/license-MIT-green)
 ![stars](https://img.shields.io/github/stars/nocoe-ohayo/android-vuln-hunter-skills?style=flat)
-![platforms](https://img.shields.io/badge/Claude%20Code%20%7C%20Codex%20%7C%20Cursor-supported-black)
 
 ## 为什么做这个 / Why
 
@@ -67,7 +66,7 @@ submission without reformatting.
 ```bash
 git clone https://github.com/nocoe-ohayo/android-vuln-hunter-skills
 cd android-vuln-hunter-skills
-./install.sh --all        # Claude Code + Codex + Cursor 全装
+./install.sh --all        # Claude Code + Codex 全装；Cursor 在本仓库目录里会跳过并提示（规则要装进你的项目）
 ./install.sh --claude     # 只装 Claude Code  (~/.claude/skills/)
 ./install.sh --codex      # 只装 Codex        (~/.codex/skills/)
 ./install.sh --cursor /path/to/your-project   # Cursor: 装到指定项目的 .cursor/rules/
@@ -76,11 +75,14 @@ cd android-vuln-hunter-skills
 
 手动装也行，本质就是把 `skills/` 下的文件夹复制过去：
 
-- **Claude Code**：`cp -r skills/* ~/.claude/skills/`，重启后用
-  `/exported-components` 这类命令触发，或者直接说"审计这个 APK 的导出组件"。
-- **Codex**：`cp -r skills/* ~/.codex/skills/`，在对话里点名 skill 即可。
-- **Cursor**：把每个 `SKILL.md` 复制为项目里的 `.cursor/rules/<名字>.mdc`，
-  `install.sh --cursor` 会帮你做这个转换。
+- **Claude Code**：`mkdir -p ~/.claude/skills && cp -r skills/* ~/.claude/skills/`，
+  重启后用 `/exported-components` 这类命令触发，或者直接说"审计这个 APK 的导出组件"。
+- **Codex**：`mkdir -p ~/.codex/skills && cp -r skills/* ~/.codex/skills/`，
+  在对话里点名 skill 即可。
+- **Cursor**：`mkdir -p /path/to/your-project/.cursor/rules` 后把每个 `SKILL.md`
+  复制为 `.cursor/rules/<名字>.mdc` 并补上 `globs`/`alwaysApply` frontmatter——
+  `install.sh --cursor /path/to/your-project` 会帮你做这个转换，手动复制漏了
+  frontmatter 的话 Cursor 不会自动触发。
 
 One command installs into whichever agent you use. Manual install is just
 copying folders — Claude Code reads `~/.claude/skills/`, Codex reads
@@ -131,7 +133,7 @@ explicit false-positive exclusion list — not a hundred noisy findings.
 Skill 负责判断，下面两个小工具负责快速扫一遍打底，都是我写的：
 
 - [apkhawk](https://github.com/nocoe-ohayo/apkhawk) — 零依赖 APK 安全扫描 CLI，
-  一秒出第一眼报告，规则号 AH001–AH071。
+  一秒出第一眼报告，共 30 条规则（编号 AH001–AH071，按类别分段，不是 71 条）。
 - [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — 国产 SDK
   指纹数据库，查一个 App 里塞了哪些第三方 SDK。
 
