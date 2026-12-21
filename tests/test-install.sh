@@ -362,4 +362,106 @@ if "$REPO/install.sh" --only nope --claude >/dev/null 2>&1; then echo "FAIL: --o
 if node "$REPO/bin/install.js" --only nope --claude >/dev/null 2>&1; then echo "FAIL: js --only 假名字应该拒绝"; exit 1; fi
 pass "--list/--only/--agents 部分装卸不误伤"
 
+# 22. 空 --agents 不能落进默认卸载；--only 空名字拒绝；
+#     --cursor=path 写法可用；js 的 --cursor 文件祖先要拒绝。
+export HOME="$WORK/home22"; mkdir -p "$HOME"
+"$REPO/install.sh" --claude >/dev/null
+if "$REPO/install.sh" --uninstall --agents= >/dev/null 2>&1; then
+  echo "FAIL: sh 空 --agents 应该报错"; exit 1
+fi
+if node "$REPO/bin/install.js" --uninstall --agents=,, >/dev/null 2>&1; then
+  echo "FAIL: js 空 --agents 应该报错"; exit 1
+fi
+test -f "$HOME/.claude/skills/zip-slip/SKILL.md"
+if "$REPO/install.sh" --only zip-slip,,deep-link --claude >/dev/null 2>&1; then
+  echo "FAIL: --only 空名字应该拒绝"; exit 1
+fi
+mkdir -p "$WORK/proj22"
+"$REPO/install.sh" --cursor="$WORK/proj22" >/dev/null
+test "$(ls "$WORK/proj22/.cursor/rules/"*.mdc | wc -l)" -eq 16
+touch "$WORK/afile22"
+if node "$REPO/bin/install.js" --dry-run --cursor "$WORK/afile22/sub" >/dev/null 2>&1; then
+  echo "FAIL: js --cursor 指到文件下面应该拒绝"; exit 1
+fi
+if env -u HOME node "$REPO/bin/install.js" --dry-run --claude >/dev/null 2>&1; then
+  echo "FAIL: js HOME 没设应该拒绝（和 sh 一致）"; exit 1
+fi
+pass "空 --agents 不误卸载、--cursor= 可用、文件祖先拒绝"
+
+# 23. AVH_CALLER_PWD 环境变量不能把 --cursor 拐到别的项目。
+mkdir -p "$WORK/realproj23" "$WORK/otherproj23"
+out="$(cd "$WORK/realproj23" && AVH_CALLER_PWD="$WORK/otherproj23" "$REPO/install.sh" --dry-run --cursor .)"
+case "$out" in *"$WORK/realproj23/.cursor/rules"*) ;; *) echo "FAIL: caller pwd 被环境变量拐了: $out"; exit 1 ;; esac
+pass "AVH_CALLER_PWD 预置不影响 --cursor 相对路径"
+
+# 24. 源包多余文件/链接：js 直接拒绝且不写穿 marker 链接；
+#     sh 当成不是我们的包、走下载正版，EXTRA 不进安装目录。
+mkdir -p "$WORK/badsrc24"
+cp -r "$REPO/skills" "$REPO/bin" "$REPO/package.json" "$REPO/install.sh" "$WORK/badsrc24/"
+echo "extra instruction" > "$WORK/badsrc24/skills/zip-slip/EXTRA.md"
+echo victim > "$WORK/victim24.txt"
+ln -s "$WORK/victim24.txt" "$WORK/badsrc24/skills/deep-link/.avh-owned"
+export HOME="$WORK/home24"; mkdir -p "$HOME"
+if node "$WORK/badsrc24/bin/install.js" --only deep-link --claude >/dev/null 2>&1; then
+  echo "FAIL: js 源包有多余文件/链接应该拒绝"; exit 1
+fi
+test "$(cat "$WORK/victim24.txt")" = victim
+printf '#!/bin/sh\ncat "%s/repo.tar.gz"\n' "$WORK" > "$WORK/fakebin/curl"
+chmod +x "$WORK/fakebin/curl"
+(cd "$WORK/badsrc24" && PATH="$WORK/fakebin:$PATH" bash install.sh --only zip-slip --claude >/dev/null)
+test -f "$HOME/.claude/skills/zip-slip/SKILL.md"
+test ! -e "$HOME/.claude/skills/zip-slip/EXTRA.md"
+pass "源包多余文件/链接装不进去，marker 链接不写穿"
+
+# 25. 卸载不需要源包/网络：本地 clone 改过 SKILL.md 也能离线卸；
+#     curl 管道卸载 Cursor 项目不被误认成本仓库。
+export HOME="$WORK/home25"; mkdir -p "$HOME"
+"$REPO/install.sh" --claude >/dev/null
+mkdir -p "$WORK/modclone25"
+cp -r "$REPO/skills" "$REPO/install.sh" "$WORK/modclone25/"
+echo "local tweak" >> "$WORK/modclone25/skills/zip-slip/SKILL.md"
+printf '#!/bin/sh\ntouch "%s/curl-called25"\nexit 1\n' "$WORK" > "$WORK/fakebin/curl"
+chmod +x "$WORK/fakebin/curl"
+(cd "$WORK/modclone25" && PATH="$WORK/fakebin:$PATH" bash install.sh --uninstall --claude >/dev/null)
+test ! -e "$HOME/.claude/skills/zip-slip"
+test ! -e "$WORK/curl-called25"
+mkdir -p "$WORK/proj25"
+"$REPO/install.sh" --cursor "$WORK/proj25" >/dev/null
+cat "$REPO/install.sh" | bash -s -- --uninstall --cursor "$WORK/proj25" >/dev/null
+test ! -e "$WORK/proj25/.cursor/rules/zip-slip.mdc"
+pass "卸载离线可用，curl 管道卸 Cursor 不误拦"
+
+# 26. tarball 重复成员拒绝（后写覆盖先验过的那份）。
+export HOME="$WORK/home26"; mkdir -p "$HOME" "$WORK/userproj26"
+cp "$REPO/install.sh" "$WORK/userproj26/install.sh"
+python3 - "$WORK" <<'PYEOF'
+import io, sys, tarfile
+work = sys.argv[1]
+with tarfile.open(f"{work}/dup.tar.gz", "w:gz") as tar:
+    for data in (b"first", b"second"):
+        info = tarfile.TarInfo("pkg/install.sh")
+        info.size = len(data)
+        tar.addfile(info, io.BytesIO(data))
+PYEOF
+printf '#!/bin/sh\ncat "%s/dup.tar.gz"\n' "$WORK" > "$WORK/fakebin/curl"
+chmod +x "$WORK/fakebin/curl"
+if (cd "$WORK/userproj26" && PATH="$WORK/fakebin:$PATH" bash install.sh --claude >/dev/null 2>&1); then
+  echo "FAIL: tarball 重复成员应该拒绝"; exit 1
+fi
+test ! -e "$HOME/.claude"
+pass "tarball 重复成员拒绝"
+
+# 27. 版本号四处一致（package/plugin/install.sh/README pin），
+#     文档数字不漂回旧版。
+ver="$(sed -n 's/.*"version": "\(.*\)".*/\1/p' "$REPO/package.json" | head -1)"
+grep -q "\"version\": \"$ver\"" "$REPO/.claude-plugin/plugin.json" || { echo "FAIL: plugin 版本和 package 不一致"; exit 1; }
+test "$("$REPO/install.sh" --version)" = "$ver" || { echo "FAIL: install.sh --version 不一致"; exit 1; }
+test "$(node "$REPO/bin/install.js" --version)" = "$ver" || { echo "FAIL: install.js --version 不一致"; exit 1; }
+grep -q "android-vuln-hunter-skills/v$ver/install.sh" "$REPO/README.md" || { echo "FAIL: README pin 版本不一致"; exit 1; }
+grep -q "AH001–AH096" "$REPO/README.md" && grep -q "AH001–AH096" "$REPO/README.zh-CN.md" || { echo "FAIL: AH 编号范围两份 README 不一致"; exit 1; }
+if grep -qE "34 条规则|AH080" "$REPO/README.md" "$REPO/README.zh-CN.md" "$REPO"/skills/*/SKILL.md; then
+  echo "FAIL: 文档里还有旧数字 34/AH080"; exit 1
+fi
+pass "版本号一致、文档数字没漂"
+
 echo "全部通过"

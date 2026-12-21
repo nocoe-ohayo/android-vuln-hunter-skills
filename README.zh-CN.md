@@ -14,10 +14,10 @@
 ```bash
 npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh 生态，交互选 skill 和 agent
 npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # 不想选，直接全装 Claude Code + Codex
-curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.1.0/install.sh | bash -s -- --all
+curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.1.1/install.sh | bash -s -- --all
 ```
 
-curl 版固定到 `v1.1.0` tag，不追 `main`——推了什么就执行什么太刺激。脚本下载 tarball 时下的是同一个 tag（别把脚本钉一个 commit、tarball 钉它爹，那样装到的永远是上一版的 skill），解压前查成员（链接、`..` 逃逸、大小上限都拒）。维护者注：发新版时上面链接里的 tag 和 `install.sh` 里的 `PINNED_REF` 一起换，再给那个 commit 打上同名 tag 推上去——tag 在 GitHub 上不存在的话这条 curl 直接 404。
+curl 版固定到 `v1.1.1` tag，不追 `main`——推了什么就执行什么太刺激。脚本下载 tarball 时下的是同一个 tag（别把脚本钉一个 commit、tarball 钉它爹，那样装到的永远是上一版的 skill），解压前查成员（链接、`..` 逃逸、大小上限都拒）。维护者注：发新版时上面链接里的 tag 和 `install.sh` 里的 `PINNED_REF` 一起换，再给那个 commit 打上同名 tag 推上去——tag 在 GitHub 上不存在的话这条 curl 直接 404。
 
 装完把 APK 丢给 Agent 说一句「用 android-audit 全量审计这个 APK，只报有证据的」就行；只查一类就点名对应专科 Skill。Cursor 规则要装进项目目录：`npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`。
 
@@ -183,7 +183,7 @@ python3 lab/score.py verdicts.json
 Skill 负责判断，下面两个小工具负责快速扫一遍打底，都是我写的：
 
 - [apkhawk](https://github.com/nocoe-ohayo/apkhawk) — 零依赖 APK 安全扫描 CLI，
-  一秒出第一眼报告，共 41 条规则（编号 AH001–AH080，按类别分段，不是 80 条）。
+  一秒出第一眼报告，共 41 条规则（编号 AH001–AH096，按类别分段，不是 96 条）。
 - [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — 国产 SDK
   指纹数据库（63 个），查一个 App 里塞了哪些第三方 SDK。
 

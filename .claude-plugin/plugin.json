@@ -1,7 +1,7 @@
 {
   "name": "android-vuln-hunter-skills",
   "description": "16 android audit skills, stuff i use myself. blind test tied btw, read lab/results before quoting numbers",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": { "name": "nocoe" },
   "homepage": "https://github.com/nocoe-ohayo/android-vuln-hunter-skills",
   "repository": "https://github.com/nocoe-ohayo/android-vuln-hunter-skills",

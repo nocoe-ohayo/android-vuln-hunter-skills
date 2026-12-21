@@ -56,21 +56,35 @@ file names, e.g.:
 
 Judge only from the code in front of you. Base each verdict on evidence in
 the snippet (who controls the input, what mitigations are present), not on
-how scary a keyword looks.
+how scary a keyword looks. Do not look for the original repo, answer files,
+or anything outside this pack — that voids the blind test.
 """
 
 
 def strip_comments(text, suffix):
     """剥掉注释,保留代码和字符串字面量原样。"""
     if suffix == ".xml":
-        text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+        # CDATA 里面的 <!-- --> 是数据不是注释,先切出来保护,
+        # 只剥 CDATA 外面的注释。
+        parts = re.split(r"(<!\[CDATA\[.*?\]\]>)", text, flags=re.DOTALL)
+        text = "".join(
+            part if part.startswith("<![CDATA[")
+            else re.sub(r"<!--.*?-->", "", part, flags=re.DOTALL)
+            for part in parts)
     else:
         out = []
         i, n = 0, len(text)
         while i < n:
             c = text[i]
             nxt = text[i + 1] if i + 1 < n else ""
-            if text.startswith('"""', i):  # Java 文本块,里面 // /* 都不是注释
+            raw = re.match(r'R"([^()\s\\]{0,16})\(', text[i:]) if suffix == ".cpp" else None
+            if raw:  # C++ raw string,里面 // /* 都不是注释
+                endmark = ")" + raw.group(1) + '"'
+                end = text.find(endmark, i + raw.end())
+                end = n if end == -1 else end + len(endmark)
+                out.append(text[i:end])
+                i = end
+            elif text.startswith('"""', i):  # Java 文本块,里面 // /* 都不是注释
                 end = text.find('"""', i + 3)
                 end = n if end == -1 else end + 3
                 out.append(text[i:end])
@@ -108,7 +122,8 @@ def scrub_names(text, idx):
     # 被测的一眼就能配对:判出一个,另一个反着填就行,那还盲个啥。
     # 把样本自己声明的类名换成中性的,API 名 (TrustManager 之类) 不动,
     # 那是证据不是泄题。JNI 导出名里的类名段也顺手换掉。
-    names = set(re.findall(r"\bclass\s+([A-Z][A-Za-z0-9_]*)", text))
+    names = set(re.findall(
+        r"\b(?:class|interface|enum|record|object)\s+([A-Z][A-Za-z0-9_]*)", text))
     names |= set(re.findall(r"Java_com_example_([A-Za-z0-9_]+)_", text))
     for j, name in enumerate(sorted(names)):
         # 下划线也算词内字符,JNI 名 Java_..._Parser_parse 里 \b 够不着,
@@ -120,7 +135,20 @@ def scrub_names(text, idx):
 
 def load_expected():
     data = json.loads((LAB / "expected.json").read_text(encoding="utf-8"))
-    return data["samples"]
+    if not isinstance(data, dict) or "samples" not in data:
+        raise ValueError("expected.json 格式不对:要 {\"samples\": [...]}")
+    samples = data["samples"]
+    # 生成盲测包前先跑靶场自检:expected 里路径写成 ../../某文件
+    # 时,以前会把那个文件剥一遍塞进包里发出去。自检把样本路径
+    # 钉死在 lab/<skill>/sample-a|b.*,这种登记过不了。
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("avh_score", LAB / "score.py")
+    score = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(score)
+    problems = score.check(samples)
+    if problems:
+        raise ValueError("靶场本身有问题:" + "; ".join(problems))
+    return samples
 
 
 def cmd_make(args):
@@ -131,51 +159,110 @@ def cmd_make(args):
     if key_path.resolve().is_relative_to(out.resolve()):
         print(f"拒绝:答案文件 {key_path} 在盲测包 {out} 里面。", file=sys.stderr)
         return 2
-    if out.resolve() in (Path("/").resolve(), ROOT.resolve(), LAB.resolve(),
-                         Path.home().resolve()):
-        print(f"拒绝:{out} 是根目录/仓库/home,盲测包别往这儿写。", file=sys.stderr)
+    # 包和 key 都不许写进仓库:写进 lab/ 会被 score.py 当野样本,
+    # 写进 skills/ 会被 installer 当多余文件(以前只拦仓库根目录
+    # 本身,子目录全放行);key 写进仓库还容易被顺手 commit 出去。
+    if out.resolve().is_relative_to(ROOT.resolve()) or \
+            key_path.resolve().is_relative_to(ROOT.resolve()):
+        print(f"拒绝:盲测包/key 别写进仓库({out} / {key_path}),换个仓库外目录。",
+              file=sys.stderr)
         return 2
-    if out.exists() and any(out.iterdir()) and not args.force:
-        print(f"拒绝:{out} 已存在且非空(确认要覆盖就加 --force)。", file=sys.stderr)
+    if out.resolve() in (Path("/").resolve(), Path.home().resolve()):
+        print(f"拒绝:{out} 是根目录/home,盲测包别往这儿写。", file=sys.stderr)
         return 2
+    if out.exists() and not out.is_dir():
+        print(f"拒绝:{out} 已存在且不是目录。", file=sys.stderr)
+        return 2
+    for p in (out, key_path):
+        anc = p.parent
+        while not anc.exists() and anc != anc.parent:
+            anc = anc.parent
+        if anc.exists() and not anc.is_dir():
+            print(f"拒绝:{p} 的父路径中间有文件:{anc}", file=sys.stderr)
+            return 2
+    if key_path.exists() and not args.force:
+        # key 路径指到已有文件时以前直接覆盖,--key 写错一个路径
+        # 就能把别的文件冲掉。覆盖必须显式 --force。
+        print(f"拒绝:答案文件 {key_path} 已存在(确认覆盖就加 --force)。",
+              file=sys.stderr)
+        return 2
+    known = {"samples", "INSTRUCTIONS.md", "verdicts.template.json",
+             "verdicts.json"}
+    if out.is_dir() and any(out.iterdir()):
+        unknown = sorted(p.name for p in out.iterdir() if p.name not in known)
+        if unknown:
+            # 包里有我们不认识的文件:整包发出去时它也跟着走,
+            # 可能是上一轮的笔记/答案。以前 --force 只清认识的
+            # 几个名字,未知文件原样留在包里泄题。现在直接拒,
+            # 让用户自己确认那是什么。
+            print(f"拒绝:{out} 里有不认识的文件({', '.join(unknown)}),"
+                  "整包发出会带上它们。先自己确认/挪走再跑。", file=sys.stderr)
+            return 2
+        if not args.force:
+            print(f"拒绝:{out} 已存在且非空(确认要覆盖就加 --force)。",
+                  file=sys.stderr)
+            return 2
+
+    # 先把样本全部读好、剥好再动磁盘:中途失败时旧包和旧 key
+    # 还是一对,不会出现新包配旧 key 打出错分。
+    try:
+        samples = load_expected()
+    except (OSError, ValueError) as e:
+        print(f"拒绝:{e}", file=sys.stderr)
+        return 2
+    seed = args.seed if args.seed is not None else random.SystemRandom().randrange(2**31)
+    order = list(samples)
+    random.Random(seed).shuffle(order)
+    rendered = {}
+    key = {}
+    template = {}
+    for idx, s in enumerate(order, 1):
+        src = ROOT / s["file"]
+        name = f"sample-{idx:02d}{src.suffix}"
+        rendered[name] = scrub_names(
+            strip_comments(src.read_text(encoding="utf-8"), src.suffix), idx)
+        key[name] = {"skill": s["skill"], "file": s["file"],
+                     "verdict": s["verdict"], "why": s["why"]}
+        template[name] = "unknown"
+
     if args.force and out.is_dir():
         # 上一轮的残留必须清掉,尤其 verdicts.json:那就是上一轮的
         # 答案,留在包里发给下一个人等于直接泄题。只清我们认识的
-        # 几个名字,别对着用户目录乱 rm。
+        # 几个名字(未知文件上面已拒绝),别对着用户目录乱 rm。
         import shutil
-        for stale in ("samples", "INSTRUCTIONS.md",
-                      "verdicts.template.json", "verdicts.json"):
+        for stale in known:
             p = out / stale
             if p.is_dir() and not p.is_symlink():
                 shutil.rmtree(p)
             elif p.exists() or p.is_symlink():
                 p.unlink()
 
-    samples = load_expected()
-    seed = args.seed if args.seed is not None else random.SystemRandom().randrange(2**31)
-    order = list(samples)
-    random.Random(seed).shuffle(order)
-
     samples_dir = out / "samples"
     samples_dir.mkdir(parents=True, exist_ok=True)
-    key = {}
-    template = {}
-    for idx, s in enumerate(order, 1):
-        src = ROOT / s["file"]
-        name = f"sample-{idx:02d}{src.suffix}"
-        stripped = scrub_names(
-            strip_comments(src.read_text(encoding="utf-8"), src.suffix), idx)
-        (samples_dir / name).write_text(stripped, encoding="utf-8")
-        key[name] = {"skill": s["skill"], "file": s["file"],
-                     "verdict": s["verdict"], "why": s["why"]}
-        template[name] = "unknown"
+    for name, text in rendered.items():
+        (samples_dir / name).write_text(text, encoding="utf-8")
     (out / "verdicts.template.json").write_text(
         json.dumps(template, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (out / "INSTRUCTIONS.md").write_text(INSTRUCTIONS, encoding="utf-8")
     key_path.parent.mkdir(parents=True, exist_ok=True)
-    key_path.write_text(json.dumps({"seed": seed, "samples": key},
-                                   ensure_ascii=False, indent=2) + "\n",
-                        encoding="utf-8")
+    # key 先写临时文件再 rename,并收紧权限:它是答案,别让同机
+    # 其他用户顺手读走,也别写一半留半截。
+    import os
+    import tempfile
+    fd, tmp_key = tempfile.mkstemp(dir=str(key_path.parent),
+                                   prefix=".avh-key-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"seed": seed, "samples": key},
+                               ensure_ascii=False, indent=2) + "\n")
+        os.chmod(tmp_key, 0o600)
+        os.replace(tmp_key, key_path)
+    except BaseException:
+        try:
+            os.unlink(tmp_key)
+        except OSError:
+            pass
+        raise
     print(f"盲测包:{out}({len(key)} 个样本,注释已剥,顺序已打乱)")
     print(f"答案 key:{key_path}(别发给被测 Agent)")
     print("把盲测包整个发给 Agent,让它按 INSTRUCTIONS.md 写 verdicts.json,"
@@ -188,15 +275,42 @@ def load_verdicts(path):
     if isinstance(data, dict) and "verdicts" in data:
         data = data["verdicts"]
     if isinstance(data, list):
-        data = {item["file"]: item["verdict"] for item in data}
+        items = {}
+        for item in data:
+            if not isinstance(item, dict) or "file" not in item \
+                    or "verdict" not in item:
+                raise ValueError(f"verdicts 列表项格式不对: {item!r}")
+            items[item["file"]] = item["verdict"]
+        data = items
+    if not isinstance(data, dict):
+        raise ValueError("verdicts.json 格式不对:要 {\"文件\": \"vuln|clean\"}")
     # 容忍 Agent 写成 samples/sample-01.java 这种带目录的 key。
-    return {Path(k).name: ALIASES.get(str(v).strip().lower())
-            for k, v in data.items()}
+    # 但 a/sample-01.java 和 b/sample-01.java 归一化后撞名时,
+    # 以前后写的静默覆盖先写的,分就打错了——撞名直接报错。
+    out = {}
+    for k, v in data.items():
+        name = Path(k).name
+        if name in out:
+            raise ValueError(f"verdicts 里 {name} 出现多次(带目录的 key 撞名了)")
+        out[name] = ALIASES.get(str(v).strip().lower())
+    return out
 
 
 def cmd_score(args):
-    key = json.loads(Path(args.key).expanduser().read_text(encoding="utf-8"))["samples"]
-    verdicts = load_verdicts(args.verdicts)
+    try:
+        key_data = json.loads(
+            Path(args.key).expanduser().read_text(encoding="utf-8"))
+        key = key_data["samples"]
+        if not isinstance(key, dict) or not key:
+            raise ValueError("key 文件里没有 samples")
+        for name, s in key.items():
+            if not isinstance(s, dict) or s.get("verdict") not in ("vuln", "clean") \
+                    or not s.get("skill") or not s.get("why"):
+                raise ValueError(f"key 里 {name} 登记不完整")
+        verdicts = load_verdicts(args.verdicts)
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"打分输入读不了: {e}", file=sys.stderr)
+        return 2
     tp = fp = fn = tn = unknown = 0
     for name in sorted(key):
         s = key[name]

@@ -27,6 +27,15 @@ def main():
     # Java 文本块里的 // 不是注释,别把字符串内容剥坏了。
     tb = 'String s = """\nhttps://x // 不是注释\n""";\n'
     assert "https://x // 不是注释" in blind.strip_comments(tb, ".java")
+    # XML CDATA 里面的 <!-- --> 是数据,不是注释,别剥。
+    assert "<!-- keep -->" in blind.strip_comments(
+        "<a><![CDATA[<!-- keep -->]]></a><!-- drop -->\n", ".xml")
+    # C++ raw string 里的 // 不是注释。
+    assert "https://x // keep" in blind.strip_comments(
+        'auto s = R"(https://x // keep)"; // drop\n', ".cpp")
+    # interface/enum 声明的名字也要换,不然一样能配对。
+    assert "SecretThing" not in blind.scrub_names(
+        "interface SecretThing { SecretThing make(); }", 3)
 
     with tempfile.TemporaryDirectory() as td:
         pack = Path(td) / "pack"
@@ -81,6 +90,32 @@ def main():
         noisy.write_text(json.dumps({n: "vuln" for n in key}), encoding="utf-8")
         r = run("score", "--key", str(key_path), "--strict", str(noisy))
         assert r.returncode == 1 and "误报 15/15" in r.stdout, r.stdout
+
+        # key 权限收紧;已有 key 不加 --force 不许覆盖。
+        assert (key_path.stat().st_mode & 0o777) == 0o600
+        r = run("make", "--out", str(Path(td) / "p3"),
+                "--key", str(key_path))
+        assert r.returncode != 0
+        # 包里有不认识的文件,--force 也不许带着它一起发出去。
+        (pack / "notes.txt").write_text("old answer notes")
+        r = run("make", "--out", str(pack), "--seed", "9", "--force")
+        assert r.returncode != 0 and (pack / "notes.txt").exists()
+        (pack / "notes.txt").unlink()
+        # 包/key 写进仓库子目录拒绝(以前只拦仓库根)。
+        r = run("make", "--out", str(ROOT / "lab" / "blind-pack-x"))
+        assert r.returncode != 0
+        assert not (ROOT / "lab" / "blind-pack-x").exists()
+        # verdicts 带目录 key 撞名:报错,不静默覆盖。
+        dup = Path(td) / "dup.json"
+        dup.write_text(json.dumps(
+            {"a/sample-01.java": "vuln", "b/sample-01.java": "clean"}))
+        r = run("score", "--key", str(key_path), str(dup))
+        assert r.returncode == 2, (r.returncode, r.stdout, r.stderr)
+        # 坏 verdicts 文件:人话报错返回 2,不抛栈。
+        bad = Path(td) / "bad.json"
+        bad.write_text("{not json")
+        r = run("score", "--key", str(key_path), str(bad))
+        assert r.returncode == 2 and "Traceback" not in r.stderr
 
     print("test-blind: ok")
     return 0

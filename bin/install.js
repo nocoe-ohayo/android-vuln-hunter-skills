@@ -41,21 +41,53 @@ function skillNames() { return (selected || EXPECTED).slice(); }
 // 装之前验包：16 个 SKILL.md 都在、frontmatter name 对得上，
 // android-audit 自带的报告模板也在。卸的时候不验——包坏了也得
 // 能卸，卸载只认 manifest + 标记。
+// 文件集必须精确：多一个 EXTRA.md、或一条 .avh-owned 指向别处
+// 的符号链接，以前照样装，写 marker 时顺着链接把目标覆盖了。
+// 和 install.sh 的指纹表同一个口径（那边还逐文件对哈希）。
 function validatePackage() {
   const bad = [];
+  const expectedFiles = new Set();
   for (const name of EXPECTED) {
+    expectedFiles.add(`${name}/SKILL.md`);
     const f = path.join(skillsDir, name, 'SKILL.md');
     let ok = false;
     try {
-      ok = new RegExp(`^name: ${name}$`, 'm').test(fs.readFileSync(f, 'utf8'));
+      const st = fs.lstatSync(f);
+      const text = st.isFile() ? fs.readFileSync(f, 'utf8') : '';
+      ok = st.isFile() &&
+        new RegExp(`^name: ${name}$`, 'm').test(text) &&
+        /^description:\s*\S/m.test(text);
     } catch { ok = false; }
     if (!ok) bad.push(name);
   }
-  if (!fs.existsSync(path.join(skillsDir, 'android-audit', 'templates', 'report.md'))) {
-    bad.push('android-audit/templates/report.md');
+  expectedFiles.add('android-audit/templates/report.md');
+  const foundFiles = [];
+  const foundDirs = [];
+  const walk = (dir, base) => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); }
+    catch { bad.push(base || 'skills/'); return; }
+    for (const e of entries) {
+      const rel = base ? `${base}/${e.name}` : e.name;
+      if (e.isDirectory()) { foundDirs.push(rel); walk(path.join(dir, e.name), rel); }
+      else foundFiles.push(rel);  // 链接/特殊文件也记进来，下面对不上就拒
+    }
+  };
+  const skillsStat = lstat(skillsDir);
+  if (!skillsStat || !skillsStat.isDirectory()) bad.push('skills/');
+  else walk(skillsDir, '');
+  for (const rel of foundFiles) {
+    if (!expectedFiles.has(rel)) bad.push(`多余文件 ${rel}`);
+  }
+  for (const rel of expectedFiles) {
+    if (!foundFiles.includes(rel)) bad.push(`缺 ${rel}`);
+  }
+  const expectedDirs = new Set([...EXPECTED, 'android-audit/templates']);
+  for (const rel of foundDirs) {
+    if (!expectedDirs.has(rel)) bad.push(`多余目录 ${rel}`);
   }
   if (bad.length) {
-    preflightErrors.push(`✗ 这个包不完整，缺/对不上: ${bad.join(', ')}。\n  包坏了就不装，免得把已装好的 skill 当残留清掉。重新下载一份再跑。`);
+    preflightErrors.push(`✗ 这个包不完整，缺/对不上: ${[...new Set(bad)].join(', ')}。\n  包坏了就不装，免得把已装好的 skill 当残留清掉。重新下载一份再跑。`);
   }
 }
 
@@ -72,7 +104,9 @@ function markerOkDir(dest, name) {
   const f = path.join(dest, name, MARKER);
   const st = lstat(f);
   if (!st || !st.isFile()) return false;
-  const lines = fs.readFileSync(f, 'utf8').split('\n').map((s) => s.trim());
+  let lines;
+  try { lines = fs.readFileSync(f, 'utf8').split('\n').map((s) => s.trim()); }
+  catch { return false; }  // 读不了按没标记处理，预检会先把权限问题报出来
   return lines.includes(OWNER_ID) && lines.includes(`skill=${name}`);
 }
 
@@ -80,8 +114,10 @@ function markerOkMdc(dest, name) {
   const f = path.join(dest, `${name}.mdc`);
   const st = lstat(f);
   if (!st || !st.isFile()) return false;
-  return fs.readFileSync(f, 'utf8').split('\n')
-    .some((s) => s.trim() === `<!-- avh-owned: ${OWNER_ID}/${name} -->`);
+  try {
+    return fs.readFileSync(f, 'utf8').split('\n')
+      .some((s) => s.trim() === `<!-- avh-owned: ${OWNER_ID}/${name} -->`);
+  } catch { return false; }
 }
 
 function markerOk(dest, name, kind) {
@@ -94,7 +130,9 @@ function manifestEntries(dest) {
   const st = lstat(mf);
   if (!st || !st.isFile()) return [];
   const out = [];
-  for (const raw of fs.readFileSync(mf, 'utf8').split('\n').slice(0, 200)) {
+  let text;
+  try { text = fs.readFileSync(mf, 'utf8'); } catch { return []; }
+  for (const raw of text.split('\n').slice(0, 200)) {
     const line = raw.replace(/\r$/, '');
     if (!line || line.startsWith('#')) continue;
     if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(line)) continue;
@@ -109,8 +147,11 @@ function mergedManifest(dest, names) {
   return [...new Set([...keep, ...names])];
 }
 function writeManifest(dest, names) {
-  fs.writeFileSync(path.join(dest, MANIFEST),
-    `# ${OWNER_ID} manifest v1\n` + names.join('\n') + '\n');
+  // 先写临时文件再 rename：直接截断写一半被杀，manifest 就成
+  // 半截的，卸载找不全；rename 换名也不顺着符号链接写。
+  const tmp = path.join(dest, `.avh-manifest.${process.pid}.tmp`);
+  fs.writeFileSync(tmp, `# ${OWNER_ID} manifest v1\n` + names.join('\n') + '\n');
+  fs.renameSync(tmp, path.join(dest, MANIFEST));
 }
 
 // 挪进 .avh-backups/ 备份，不删。没标记的、改过的、旧版残留都走这儿。
@@ -145,16 +186,54 @@ function checkDirSlot(p, label) {
     preflightErrors.push(`✗ ${label} 存在但不是目录: ${p}，先挪走再跑。`);
   }
 }
+// 可写性也预检：以前只查链接/类型，--all 时 ~/.codex/skills
+// 只读要等 Claude 装完才失败，装一半留一半。dry-run 不查可写；
+// 可读要查，manifest/marker 读不了计划本身就是错的（以前还会
+// 直接抛栈崩掉）。
+function checkWritableDir(p, label) {
+  if (dryRun) return;
+  const st = lstat(p);
+  if (!st || !st.isDirectory()) return;
+  try { fs.accessSync(p, fs.constants.W_OK | fs.constants.X_OK); }
+  catch {
+    preflightErrors.push(`✗ ${label} 不可写: ${p}，先改权限再跑（预检阶段停，什么都没动）。`);
+  }
+}
+function checkReadableFile(p, label) {
+  const st = lstat(p);
+  if (!st || !st.isFile()) return;
+  try { fs.accessSync(p, fs.constants.R_OK); }
+  catch { preflightErrors.push(`✗ ${label} 读不了（权限）: ${p}，先改权限再跑。`); }
+}
+function checkRmWritable(dir, label) {
+  if (dryRun) return;
+  const walk = (d) => {
+    checkWritableDir(d, label);
+    let entries;
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) if (e.isDirectory()) walk(path.join(d, e.name));
+  };
+  const st = lstat(dir);
+  if (st && st.isDirectory()) walk(dir);
+}
 function preflightCommon(dest) {
   checkLink(dest, '目标目录');
   checkDirSlot(dest, '目标目录');
+  checkWritableDir(dest, '目标目录');
   checkLink(path.join(dest, MANIFEST), 'manifest');
   const mf = lstat(path.join(dest, MANIFEST));
   if (mf && !mf.isFile() && !mf.isSymbolicLink()) {
     preflightErrors.push(`✗ manifest 存在但不是普通文件: ${path.join(dest, MANIFEST)}`);
   }
+  checkReadableFile(path.join(dest, MANIFEST), 'manifest');
   checkLink(path.join(dest, '.avh-backups'), '备份目录');
   checkDirSlot(path.join(dest, '.avh-backups'), '备份目录');
+  checkWritableDir(path.join(dest, '.avh-backups'), '备份目录');
+  if (!dryRun && !exists(dest)) {
+    let anc = dest;
+    while (!exists(anc) && anc !== path.dirname(anc)) anc = path.dirname(anc);
+    checkWritableDir(anc, '目标目录的父目录');
+  }
 }
 function findLinkInside(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -176,11 +255,16 @@ function preflightHome(dest) {
   for (const name of names) {
     const p = path.join(dest, name);
     checkLink(p, `skill 目录 ${name}`);
+    checkReadableFile(path.join(p, MARKER), `skill ${name} 的标记`);
     const st = lstat(p);
     if (!uninstall && st && st.isDirectory()) {
       const link = findLinkInside(p);
       if (link) preflightErrors.push(`✗ skill 目录 ${name} 里有符号链接，拒绝覆盖: ${link}`);
+      else if (markerOkDir(dest, name) && sameAsSource(name, p)) {
+        checkRmWritable(p, `skill 目录 ${name}`);
+      }
     }
+    if (uninstall && markerOkDir(dest, name)) checkRmWritable(p, `skill 目录 ${name}`);
   }
 }
 function preflightCursor(project, dest) {
@@ -188,7 +272,10 @@ function preflightCursor(project, dest) {
   checkDirSlot(path.join(project, '.cursor'), '.cursor');
   preflightCommon(dest);
   const names = uninstall ? manifestEntries(dest) : skillNames();
-  for (const name of names) checkLink(path.join(dest, `${name}.mdc`), `规则文件 ${name}.mdc`);
+  for (const name of names) {
+    checkLink(path.join(dest, `${name}.mdc`), `规则文件 ${name}.mdc`);
+    checkReadableFile(path.join(dest, `${name}.mdc`), `规则文件 ${name}.mdc`);
+  }
 }
 
 // 项目目录规范化：相对路径按调用者位置算，不建目录（dry-run 不能落盘）。
@@ -203,8 +290,20 @@ function resolveTarget(p) {
     rest = path.join(path.basename(cur), rest);
     cur = path.dirname(cur);
   }
+  // 已存在的祖先是个文件时（--cursor /tmp/afile/sub），以前
+  // realpath 照样成功、拼出个不存在的路径，dry-run 还报计划
+  // 成功，真装才在 mkdir 时抛栈。祖先不是目录就预检拦下。
+  let curStat = null;
+  try { curStat = fs.statSync(cur); } catch { curStat = null; }
+  if (curStat && !curStat.isDirectory()) {
+    preflightErrors.push(`✗ --cursor 的项目目录不对（'${p}'），路径中间有文件: ${cur}`);
+  }
   let real;
-  try { real = fs.realpathSync(cur); } catch { real = cur; }
+  try { real = fs.realpathSync(cur); }
+  catch {
+    real = cur;
+    preflightErrors.push(`✗ --cursor 的项目目录解析不了（'${p}'），先确认它存在且能进。`);
+  }
   const proj = rest ? path.join(real, rest) : real;
   // 指到根目录或一个文件，后面 dest 就成了 /.cursor/rules 这种
   // 往根目录写的东西。预检拦下，别真去建。
@@ -283,6 +382,9 @@ function installHome(tool, dest) {
       } else backupMove(p, dest, name);
     }
     fs.cpSync(path.join(skillsDir, name), p, { recursive: true });
+    // 源包文件集已验过、不该有 marker；万一竞态塞进同名链接，
+    // 先删链接本身再写，绝不顺着它写到别处。
+    fs.rmSync(path.join(p, MARKER), { force: true });
     fs.writeFileSync(path.join(p, MARKER), `${OWNER_ID}\nskill=${name}\n`);
   }
   writeManifest(dest, mergedManifest(dest, names));
@@ -358,7 +460,7 @@ function uninstallGeneric(tool, dest, suffix, kind) {
   const seen = new Set();
   if (!exists(mf)) {
     console.log(`${tool}: 没找到 manifest（${mf}），不删任何东西。`);
-    for (const name of skillNames()) {
+    for (const name of EXPECTED) {
       if (markerOk(dest, name, kind)) {
         console.log(`  注意: ${path.join(dest, name + suffix)} 带我们的标记但不在 manifest 里，留着没删。`);
       }
@@ -379,7 +481,7 @@ function uninstallGeneric(tool, dest, suffix, kind) {
       remaining.push(old);
     }
   }
-  for (const name of skillNames()) {
+  for (const name of EXPECTED) {
     if (!seen.has(name) && markerOk(dest, name, kind)) {
       console.log(`  注意: ${path.join(dest, name + suffix)} 带我们的标记但不在 manifest 里，留着没删。`);
     }
@@ -420,9 +522,12 @@ for (let i = 0; i < args.length; i++) {
   if (a === '--claude') addTarget('claude');
   else if (a === '--codex') addTarget('codex');
   else if (a === '--all') { addTarget('claude'); addTarget('codex'); }
-  else if (a === '--cursor') {
+  else if (a === '--cursor' || a.startsWith('--cursor=')) {
     let target = '';
-    if (args[i + 1] && !args[i + 1].startsWith('--')) target = args[++i];
+    if (a.startsWith('--cursor=')) {
+      target = a.slice(9);
+      if (!target) { console.error('--cursor= 后面是空的'); process.exit(1); }
+    } else if (args[i + 1] && !args[i + 1].startsWith('--')) target = args[++i];
     addTarget('cursor', target);
   } else if (a === '--list') {
     for (const name of EXPECTED) {
@@ -435,12 +540,19 @@ for (let i = 0; i < args.length; i++) {
     console.log(require(path.join(repoDir, 'package.json')).version); process.exit(0);
   } else if (a === '--only' || a.startsWith('--only=')) {
     const v = a === '--only' ? args[++i] : a.slice(7);
+    if (`,${v || ''},`.includes(',,')) { console.error(`--only 里有空名字: ${v}`); process.exit(1); }
     const names = (v || '').split(',').map((x) => x.trim()).filter(Boolean);
     const bad = names.filter((n) => !EXPECTED.includes(n));
     if (!names.length || bad.length) { console.error(`--only 不对: ${bad.join(',') || '(空)'}，先 --list 看名字`); process.exit(1); }
     selected = [...new Set(names)];
   } else if (a === '--agents' || a.startsWith('--agents=')) {
     const v = a === '--agents' ? args[++i] : a.slice(9);
+    // 空 --agents 必须报错：以前一个 target 都不加，配 --uninstall
+    // 就落进默认卸 claude+codex，打错空参数全卸了。
+    if (`,${v || ''},`.includes(',,')) {
+      console.error(`--agents 是空的/有空名字: '${v || ''}'（claude/codex/cursor）`);
+      process.exit(1);
+    }
     for (const ag of (v || '').split(',').map((x) => x.trim()).filter(Boolean)) {
       if (ag === 'claude' || ag === 'codex') addTarget(ag);
       else if (ag === 'cursor') addTarget('cursor', '');
@@ -462,7 +574,8 @@ if (!uninstall) validatePackage();
 for (const t of targets) {
   if (t.kind === 'claude' || t.kind === 'codex') {
     const home = os.homedir();
-    if (!home || home === path.parse(home).root || !path.isAbsolute(home)) {
+    if ((process.platform !== 'win32' && !process.env.HOME) ||
+        !home || home === path.parse(home).root || !path.isAbsolute(home)) {
       preflightErrors.push(`✗ HOME 不正常（'${home}'），没法确定装到哪，停。`);
     }
     t.dest = path.join(home || '/', t.kind === 'claude' ? '.claude' : '.codex', 'skills');
@@ -483,7 +596,7 @@ for (const t of targets) {
   else preflightHome(t.dest);
 }
 if (preflightErrors.length) {
-  for (const e of preflightErrors) console.error(e);
+  for (const e of [...new Set(preflightErrors)]) console.error(e);
   console.error('预检没过，什么都没动。');
   process.exit(1);
 }

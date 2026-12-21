@@ -18,7 +18,7 @@ KNOWN_SKILLS="android-audit auth-session cert-validation cleartext-traffic crypt
 MANIFEST=".android-vuln-hunter-skills.manifest"
 MARKER=".avh-owned"
 OWNER_ID="android-vuln-hunter-skills"
-CALLER_PWD="${AVH_CALLER_PWD:-$PWD}"  # 先记下调用者在哪，cd 之后 OLDPWD 不可靠
+CALLER_PWD="$PWD"  # 先记下调用者在哪，cd 之后 OLDPWD 不可靠。别从环境变量读这个：CI/包装脚本里残留一个 AVH_CALLER_PWD 就能把 --cursor 的相对路径拐到别的项目去卸载/安装。
 
 # curl 一行版固定到 tag，不追 main——main 上推了什么就执行什么，
 # 太刺激了。为啥用 tag 不用 commit 哈希：脚本没法把自己所在的
@@ -28,7 +28,7 @@ CALLER_PWD="${AVH_CALLER_PWD:-$PWD}"  # 先记下调用者在哪，cd 之后 OLD
 # 可以提前定好：README 的 curl 链接和这里写同一个 tag，发版时
 # 给那个 commit 打上同名 tag 推上去，两边就严丝合缝。
 # 想再加一层校验的，设 AVH_TARBALL_SHA256=<哈希> 会在解压前比对。
-PINNED_REF="v1.1.0"
+PINNED_REF="v1.1.1"
 
 # 身边 skills/ 的内容指纹。只查 frontmatter 的 name: 行太弱了，
 # 谁都能照着抄 16 行假的出来，curl 版在别人项目目录里一跑就把
@@ -37,22 +37,22 @@ PINNED_REF="v1.1.0"
 # 「不是我们的」跑去下载。tests 里有一条专门查这个，忘了更新
 # 测试会喊。重新生成就对每个文件跑 sha256sum 抄过来，没啥花活。
 SKILL_HASHES="
-skills/android-audit/SKILL.md ad394db0cc8f98e8dce31ea7f86fb1f4e6a6f366886102a3fcdd6a4b158312bc
-skills/auth-session/SKILL.md 260f0e293c741f90eac0632ecfaab2cc183bd1f395028c7332a1637e35091033
-skills/cert-validation/SKILL.md 919bf3fbba3f5e8a2ca146b7211cec77f80a09ba48401de48e4ccb4991b22315
-skills/cleartext-traffic/SKILL.md 9a3ea0065fcbfd5b8515ac13bc6548480fa313ed7736248108eec127ab79643f
-skills/crypto-misuse/SKILL.md fff84e60434c73df4aa3fdc3a02558435fb459ae4123b19d71b277a1412b43ba
+skills/android-audit/SKILL.md 2e17b565c9971997ade4cae8ced53eadd66688a6cf70eb26434a179866b6fdf4
+skills/auth-session/SKILL.md bb3831ecb9ab9652c1794361c53c2a56204e329ad89f82e8cfaf971492020c35
+skills/cert-validation/SKILL.md 4a5f64c55d470bc5710ca17aa82ba894484c094854da48ade4303166022e9b47
+skills/cleartext-traffic/SKILL.md 5ddf62379efeec6913788edbd3179f2b110f7b076209d3b533a429089c989fa2
+skills/crypto-misuse/SKILL.md e96c4653ed836df9c99ec4b553df68de826202a34b472d9e60bf21255fb14e3e
 skills/deep-link/SKILL.md b35fedeae5cdd3d5b2785d4618785fc303344d6b4ca4ab19d8661a9822ed761f
-skills/dynamic-code-loading/SKILL.md 866c4ae18a62bc25692b4b998b6c10341e9f1a52de493bc101f9c40b7e0c665f
+skills/dynamic-code-loading/SKILL.md bb8067de3640e46e253f779dd26914bc34c1f629dec1e51ecda5df0912cc4a50
 skills/exported-components/SKILL.md 0be722cde4861d9df3f6e534a0201c424b90235b4254c12577f0b3916965f613
 skills/fileprovider/SKILL.md eefbb07abbdd3896e4ffa7a7ed64f45d93e98d69481e37a7fb233c133e9c20f3
 skills/hardcoded-secrets/SKILL.md c053135cb4b2e59df98935fd1991953c8b22137529c710d8402b8b8872a1199c
 skills/ipc-binder/SKILL.md 16f38139ef3e3c0fd1087665e72f25fa551f6e8ccecd156ff277dd2ccbe13e0a
-skills/native-so/SKILL.md bf524c17863b0329c0f9dc588a79ed4f93792aa92bbb7c399097a8b41c99dc27
+skills/native-so/SKILL.md 83043098fbb0659ce7e73e6d5f837dfbeb8d054234901e60b5922100f7427ace
 skills/plaintext-storage/SKILL.md 7fedbb19ec0a73c3e621f8e1d1d7846cad4bc4e90ce644f186c5fe83b477cfc0
-skills/privacy-permissions/SKILL.md b234212d689ca194b7aad1bc302c627578ff16e7094432a3e8c8bce54f8ceddd
-skills/webview-bridge/SKILL.md aace76a3d8e43f5b0e16370c9363a10b44a5af550fe9e4d2fd21c1e41d25020a
-skills/zip-slip/SKILL.md 667993b1fda9d7d194bbe6bfc9a967f0574fb2a79aa067e463fc5b67cd8452a3
+skills/privacy-permissions/SKILL.md afd9626ac3c59a49e4219ec70ab9d26c516cb5a495d6639c4861d36792a745d6
+skills/webview-bridge/SKILL.md a48e2d3af292ae0d2c2aff2034be9d98f273f9a8545ce926218a5b7bdd3285b2
+skills/zip-slip/SKILL.md 3af5337af9ed90583d7327ed4b273c9bdb1ac0a63bf98dffe9105866b63003a9
 skills/android-audit/templates/report.md 2a5ca22f7601fcec9247c51c0aafff1d9bd3f9d7c1b3552ccad16eb85f9e9756
 "
 MAX_DOWNLOAD_BYTES=20971520   # 20MB，仓库本体远小于这个
@@ -97,29 +97,40 @@ while [ $_i -lt ${#_args[@]} ]; do
     --claude) add_target claude ;;
     --codex)  add_target codex ;;
     --all)    add_target claude; add_target codex ;;
-    --cursor)
-      _arg=""
-      if [ $((_i + 1)) -lt ${#_args[@]} ]; then
-        case "${_args[$((_i + 1))]}" in
-          --*) ;;
-          *) _arg="${_args[$((_i + 1))]}"; _i=$((_i + 1)) ;;
-        esac
-      fi
+    --cursor|--cursor=*)
+      case "${_args[$_i]}" in
+        --cursor=*) _arg="${_args[$_i]#--cursor=}"
+          [ -n "$_arg" ] || { echo "--cursor= 后面是空的" >&2; exit 1; } ;;
+        *) _arg=""
+          if [ $((_i + 1)) -lt ${#_args[@]} ]; then
+            case "${_args[$((_i + 1))]}" in
+              --*) ;;
+              *) _arg="${_args[$((_i + 1))]}"; _i=$((_i + 1)) ;;
+            esac
+          fi ;;
+      esac
       add_target cursor "$_arg" ;;
     --list)
       for n in $KNOWN_SKILLS; do echo "$n"; done; exit 0 ;;
-    --version|-v) echo "1.1.0"; exit 0 ;;
+    --version|-v) echo "1.1.1"; exit 0 ;;
     --only|--only=*)
       case "${_args[$_i]}" in --only=*) _v="${_args[$_i]#--only=}" ;;
         *) _i=$((_i + 1)); _v="${_args[$_i]:-}" ;; esac
-      SELECTED="$(echo "$_v" | tr ',' ' ')"
-      for n in $SELECTED; do
+      case ",$_v," in *,,*) echo "--only 里有空名字: $_v" >&2; exit 1 ;; esac
+      SELECTED=""
+      for n in $(echo "$_v" | tr ',' ' '); do
         case " $KNOWN_SKILLS " in *" $n "*) ;; *) echo "--only 不对: $n，先 --list 看名字" >&2; exit 1 ;; esac
+        case " $SELECTED " in *" $n "*) ;; *) SELECTED="$SELECTED $n" ;; esac
       done
+      SELECTED="${SELECTED# }"
       [ -n "$SELECTED" ] || { echo "--only 是空的" >&2; exit 1; } ;;
     --agents|--agents=*)
       case "${_args[$_i]}" in --agents=*) _v="${_args[$_i]#--agents=}" ;;
         *) _i=$((_i + 1)); _v="${_args[$_i]:-}" ;; esac
+      # 空 --agents 必须报错。以前它一个 target 都不加，配上
+      # --uninstall 就落进「没给目标默认卸 claude+codex」，
+      # 用户打错一个空参数，两个工具的 skill 全没了。
+      case ",$_v," in *,,*) echo "--agents 是空的/有空名字: '$_v'（claude/codex/cursor）" >&2; exit 1 ;; esac
       for ag in $(echo "$_v" | tr ',' ' '); do
         case "$ag" in claude|codex) add_target "$ag" ;; cursor) add_target cursor "" ;;
           *) echo "不认识的 agent: $ag（claude/codex/cursor）" >&2; exit 1 ;; esac
@@ -155,18 +166,37 @@ sha256_of() {  # 没工具就返回空，调用方按「对不上」处理，宁
 # 用户项目里恰好有个自己的 skills/、甚至照着抄了 name 行的，
 # 哈希对不上就去下载正版，绝不把人家的/伪造的装进去报成功。
 is_our_skills() {
-  local n path want
+  local n path want found expected
+  [ -d skills ] && [ ! -L skills ] || return 1
   for n in $KNOWN_SKILLS; do
-    [ -f "skills/$n/SKILL.md" ] || return 1
+    [ -d "skills/$n" ] && [ ! -L "skills/$n" ] || return 1
+    [ -f "skills/$n/SKILL.md" ] && [ ! -L "skills/$n/SKILL.md" ] || return 1
     grep -q "^name: $n\$" "skills/$n/SKILL.md" || return 1
   done
+  [ -d skills/android-audit/templates ] && [ ! -L skills/android-audit/templates ] || return 1
+  # 光哈希 17 个已知文件不够：skill 目录里多塞一个 EXTRA.md 或
+  # 一条 .avh-owned -> ~/重要文件 的符号链接，以前照样算「我们的」，
+  # cp -r 把链接原样装过去，写 marker 时顺着链接把目标文件覆盖了。
+  # 所以文件集必须精确等于指纹表：不多、不少、没有链接/特殊文件。
   # shellcheck disable=SC2086  # SKILL_HASHES 就是要按词拆
   set -- $SKILL_HASHES
+  expected=""
   while [ $# -ge 2 ]; do
     path="$1"; want="$2"; shift 2
-    [ -f "$path" ] || return 1
+    expected="$expected
+$path"
+    [ -f "$path" ] && [ ! -L "$path" ] || return 1
     [ "$(sha256_of "$path")" = "$want" ] || return 1
   done
+  found="$(find skills \( -type f -o -type l \) -print 2>/dev/null | sort)"
+  [ "$found" = "$(printf '%s\n' "$expected" | sed '/^$/d' | sort)" ] || return 1
+  # 目录集也钉死，免得空目录/多余 skill 目录混进来以后被别处当真。
+  found="$(find skills -type d -print 2>/dev/null | sort)"
+  expected="skills
+skills/android-audit/templates"
+  for n in $KNOWN_SKILLS; do expected="$expected
+skills/$n"; done
+  [ "$found" = "$(printf '%s\n' "$expected" | sort)" ] || return 1
   return 0
 }
 
@@ -234,15 +264,29 @@ verify_and_extract() {
       *) echo "✗ tarball 里有链接或特殊文件（类型 $type）: $name，停。" >&2; return 1 ;;
     esac
   done < "$dest/.members-v"
+  # 重复成员名也拒：tar 解压后写的覆盖先写的，第二个 install.sh
+  # / SKILL.md 能把验过的那份换掉，验货就白验了。GitHub 的
+  # tarball 不会有重复成员，有就是不对劲。
+  if [ -n "$(sort "$dest/.members" | uniq -d)" ]; then
+    echo "✗ tarball 里有重复成员名，停。" >&2; return 1
+  fi
   rm -f "$dest/.members" "$dest/.members-v"
-  tar -xzf "$tgz" -C "$dest" --strip-components=1
+  # 上面的大小上限数的是解压后的 tar 字节流，稀疏文件能绕：
+  # 一个 200MB 的稀疏成员在 tar 流里只有几 KB。解压时给单文件
+  # 大小封顶（ulimit -f 单位各平台 512/1024 字节不等，取小了
+  # 也远大于仓库本体），超了 tar 被 SIGXFSZ 停掉，整单失败。
+  ( ulimit -f 51200 2>/dev/null || true
+    tar -xzf "$tgz" -C "$dest" --strip-components=1 ) 2>/dev/null || {
+    echo "✗ tarball 解压失败（或单文件超过大小上限），停。" >&2; return 1; }
 }
 
 # curl 一行版：curl -fsSL .../install.sh | bash -s -- --all
 # 这时身边没有本仓库的 skills/（或有但不是我们的），把固定版本的
 # tarball 拉到临时目录、验完货再转交它自己的 install.sh。
 # 临时目录用完即删，退出码原样透传。
-if ! is_our_skills; then
+# 卸载例外：卸载只认 manifest + 标记，根本不需要源包。以前本地
+# clone 改过一个 SKILL.md，--uninstall 也会先去下载，断网就卸不掉。
+if [ "$UNINSTALL" -eq 0 ] && ! is_our_skills; then
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
   echo "下载 android-vuln-hunter-skills @ ${PINNED_REF} …"
@@ -256,10 +300,19 @@ if ! is_our_skills; then
   # 解出来的东西再验一遍指纹，别下载对了、内容却不是我们的
   (cd "$TMP" && is_our_skills) || {
     echo "✗ 下载下来的包内容指纹对不上（或本机没有 sha256sum/shasum 没法验），停。" >&2; exit 1; }
-  AVH_CALLER_PWD="$CALLER_PWD" bash "$TMP/install.sh" "$@"
+  # 转交时先 cd 回调用者目录，内层脚本的 CALLER_PWD 自然就是
+  # 调用者位置，不用环境变量传（环境变量谁都能预置，见文件头）。
+  (cd "$CALLER_PWD" && bash "$TMP/install.sh" "$@")
   exit $?
 fi
-REPO_DIR="$(pwd -P)"
+# REPO_DIR 只用来拦 --cursor 装进本仓库。curl 管道卸载时身边
+# 没有仓库（cd 的是调用者项目），把项目误认成本仓库会拦错；
+# 身边真有本仓库的 skill 才认这个目录是仓库。
+if [ -f install.sh ] && [ -f skills/android-audit/SKILL.md ]; then
+  REPO_DIR="$(pwd -P)"
+else
+  REPO_DIR="/nonexistent-avh-repo"
+fi
 SKILLS_DIR="skills"
 
 # ---- 所有权标记与 manifest ----
@@ -296,8 +349,13 @@ in_list() {  # $1=名字 $2=空格分隔的名单
 }
 
 write_manifest() {  # $1=dest，名单从 stdin 读
-  local dest="$1"
-  { echo "# $OWNER_ID manifest v1"; cat; } > "$dest/$MANIFEST"
+  local dest="$1" tmp
+  # 先写临时文件再 mv 换名：直接 > 截断的话，写一半断电/被杀
+  # manifest 就成半截的，卸载再也找不全；顺着符号链接写的问题
+  # 预检查过，但 mv 换名连竞态窗口一起关掉。
+  tmp="$(mktemp "$dest/.avh-manifest.XXXXXX")"
+  { echo "# $OWNER_ID manifest v1"; cat; } > "$tmp"
+  mv -f "$tmp" "$dest/$MANIFEST"
 }
 
 # 挪进 .avh-backups/ 备份，不删。没标记的、带标记但被用户改过的、
@@ -315,7 +373,14 @@ backup_move() {  # $1=源 $2=dest $3=备份名 $4=为啥挪（可选）
     target="$dest/.avh-backups/$base.$ts.$i"
     i=$((i + 1))
   done
-  mv "$src" "$target"
+  # mv -n 防竞态：检查完到 mv 之间 target 被人建出来时，普通 mv
+  # 会把 src 塞进那个目录里（甚至顺着链接塞到别处），备份位置
+  # 就对不上打印的了。-n 不覆盖，挪完再确认 src 真的不在了。
+  mv -n "$src" "$target"
+  if [ -e "$src" ] || [ -L "$src" ]; then
+    echo "✗ 备份没挪成（$src 还在，目标 $target 可能刚被占用），停，什么都没覆盖。" >&2
+    exit 1
+  fi
   echo "⚠ $src（$why），已挪到 $target，没删。确认没用了再自己删。"
 }
 
@@ -336,17 +401,61 @@ check_dir_slot() {  # $1=路径 $2=说明：存在就必须是目录（链接已
   fi
 }
 
+# 可写性也预检：以前只查链接/类型，--all 时 ~/.codex/skills
+# 只读要等 Claude 装完、轮到 Codex 才失败，装一半留一半。
+# dry-run 不落盘，不查可写（只打印计划）；可读要查，manifest/
+# marker 读不了计划本身就是错的。
+check_writable_dir() {  # $1=路径 $2=说明
+  if [ "$DRY_RUN" -eq 0 ] && [ -d "$1" ] && [ ! -L "$1" ]; then
+    if [ ! -w "$1" ] || [ ! -x "$1" ]; then
+      echo "✗ $2 不可写: $1，先改权限再跑（预检阶段停，什么都没动）。" >&2
+      PREFLIGHT_FAIL=1
+    fi
+  fi
+}
+
+check_readable_file() {  # $1=路径 $2=说明
+  if [ -f "$1" ] && [ ! -L "$1" ] && [ ! -r "$1" ]; then
+    echo "✗ $2 读不了（权限）: $1，先改权限再跑。" >&2
+    PREFLIGHT_FAIL=1
+  fi
+}
+
 preflight_common() {  # $1=dest（skills 或 rules 目录）
   local dest="$1"
   check_link "$dest" "目标目录"
   check_dir_slot "$dest" "目标目录"
+  check_writable_dir "$dest" "目标目录"
   check_link "$dest/$MANIFEST" "manifest"
   if [ -e "$dest/$MANIFEST" ] && [ ! -f "$dest/$MANIFEST" ]; then
     echo "✗ manifest 存在但不是普通文件: $dest/$MANIFEST" >&2
     PREFLIGHT_FAIL=1
   fi
+  check_readable_file "$dest/$MANIFEST" "manifest"
   check_link "$dest/.avh-backups" "备份目录"
   check_dir_slot "$dest/.avh-backups" "备份目录"
+  check_writable_dir "$dest/.avh-backups" "备份目录"
+  # dest 还不存在时，mkdir -p 要在最近的已存在祖先里建目录，
+  # 那个祖先不可写就装一半失败，预检先拦。dest 已存在时祖先
+  # 只读没关系，不拦。
+  if [ "$DRY_RUN" -eq 0 ] && [ ! -e "$dest" ]; then
+    local anc="$dest"
+    while [ ! -e "$anc" ] && [ "$anc" != "/" ]; do anc="$(dirname "$anc")"; done
+    check_writable_dir "$anc" "目标目录的父目录"
+  fi
+}
+
+# 将要 rm -rf 的目录，里面有不可写的子目录就会删一半失败。
+# 只查真会走 rm 的（带标记且没改过 / 卸载带标记的），走备份
+# mv 的不需要里面可写，别拦。
+check_rm_writable() {  # $1=目录 $2=说明
+  local bad
+  [ "$DRY_RUN" -eq 0 ] && [ -d "$1" ] && [ ! -L "$1" ] || return 0
+  bad="$(find "$1" -type d ! -writable -print 2>/dev/null | head -1 || true)"
+  if [ -n "$bad" ]; then
+    echo "✗ $2 里有不可写的子目录，删到一半会失败: $bad，先改权限再跑。" >&2
+    PREFLIGHT_FAIL=1
+  fi
 }
 
 # 安装预检（home）：链路每一环 + 每个目标 skill 目录/里面的链接
@@ -358,11 +467,14 @@ preflight_home_install() {  # $1=dest
   preflight_common "$dest"
   for n in $SELECTED; do
     check_link "$dest/$n" "skill 目录 $n"
+    check_readable_file "$dest/$n/$MARKER" "skill $n 的标记"
     if [ -d "$dest/$n" ] && [ ! -L "$dest/$n" ]; then
       link="$(find "$dest/$n" -type l -print 2>/dev/null | head -1 || true)"
       if [ -n "$link" ]; then
         echo "✗ skill 目录 $n 里有符号链接，拒绝覆盖: $link" >&2
         PREFLIGHT_FAIL=1
+      elif marker_ok_dir "$dest" "$n" && same_as_source "$n" "$dest/$n"; then
+        check_rm_writable "$dest/$n" "skill 目录 $n"
       fi
     fi
   done
@@ -377,6 +489,10 @@ preflight_home_uninstall() {
   preflight_common "$dest"
   for old in $(manifest_entries "$dest"); do
     check_link "$dest/$old" "skill 目录 $old"
+    check_readable_file "$dest/$old/$MARKER" "skill $old 的标记"
+    if marker_ok_dir "$dest" "$old"; then
+      check_rm_writable "$dest/$old" "skill 目录 $old"
+    fi
   done
 }
 
@@ -388,10 +504,12 @@ preflight_cursor() {  # $1=项目目录（已解析） $2=dest
   if [ "$UNINSTALL" -eq 1 ]; then
     for old in $(manifest_entries "$dest"); do
       check_link "$dest/$old.mdc" "规则文件 $old.mdc"
+      check_readable_file "$dest/$old.mdc" "规则文件 $old.mdc"
     done
   else
     for n in $SELECTED; do
       check_link "$dest/$n.mdc" "规则文件 $n.mdc"
+      check_readable_file "$dest/$n.mdc" "规则文件 $n.mdc"
     done
   fi
 }
@@ -493,6 +611,9 @@ install_home() {  # $1=工具名 $2=dest
       fi
     fi
     cp -r "$SKILLS_DIR/$n" "$dest/$n"
+    # 源包文件集已验过、里面不该有 marker；万一竞态塞进来一条
+    # 同名符号链接，先删链接本身再写，绝不顺着它写到别处。
+    rm -f "$dest/$n/$MARKER"
     { echo "$OWNER_ID"; echo "skill=$n"; } > "$dest/$n/$MARKER"
   done
   { for old in $(manifest_entries "$dest"); do in_list "$old" "$KNOWN_SKILLS" && echo "$old"; done; for n in $SELECTED; do echo "$n"; done; } | awk '!seen[$0]++' | write_manifest "$dest"

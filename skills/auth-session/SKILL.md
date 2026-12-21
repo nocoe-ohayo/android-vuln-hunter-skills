@@ -69,7 +69,11 @@ biometric prompts that guard the UI but not the data.
    （自己的测试 token）请求一个只读接口，看服务端认不认。
 4. **查生物识别/PIN 是不是真门。** 指纹通过后解锁的是什么：
    - Keystore key 配了 `setUserAuthenticationRequired(true)`，
-     解密必须过生物识别 → 真门
+     且 BiometricPrompt 用 CryptoObject 绑住这次解密、
+     `setUserAuthenticationValidityDurationSeconds` 没开长
+     窗口 → 真门。只配了 required 但开了几分钟有效窗口、
+     或 prompt 没绑 CryptoObject，解锁后窗口内别的代码路径
+     也能用这把 key，按半开门定级
    - 只是 Activity 里弹个 BiometricPrompt，通过后读明文
      token → UI 门，绕过页面（导出组件、备份、root）就没了，
      按「无实际保护」报，联动 exported-components 看入口

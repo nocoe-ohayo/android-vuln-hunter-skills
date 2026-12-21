@@ -9,6 +9,7 @@
 #   {"lab/zip-slip/sample-a.java": "vuln", "lab/zip-slip/sample-b.java": "clean", ...}
 # 也认中文写法: "有漏洞" / "无漏洞" / "误报"; 没写的算未判定。
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -24,6 +25,8 @@ ALIASES = {
 
 def load_expected():
     data = json.loads((LAB / "expected.json").read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or "samples" not in data:
+        raise ValueError("expected.json 格式不对:要 {\"samples\": [...]}")
     return data["samples"]
 
 
@@ -33,16 +36,37 @@ def check(samples):
     android-audit 是编排元 skill, 没有单点样本, 不进靶场。
     """
     problems = []
+    if not isinstance(samples, list):
+        return ["expected.json 的 samples 不是列表"]
     skills = sorted(p.name for p in (ROOT / "skills").iterdir()
-                    if p.is_dir() and p.name != "android-audit")
+                    if p.is_dir() and not p.is_symlink()
+                    and p.name != "android-audit")
     by_skill = {}
+    seen_files = set()
     for s in samples:
+        if not isinstance(s, dict) or not all(
+                isinstance(s.get(k), str) and s[k].strip()
+                for k in ("skill", "file", "verdict", "why")):
+            problems.append(f"样本登记不完整(要 skill/file/verdict/why): {s!r}")
+            continue
         by_skill.setdefault(s["skill"], []).append(s)
+        # 路径必须钉在 lab/<skill>/sample-a|b.* 里。以前只查文件
+        # 存在,expected 里写 ../../etc/passwd,blind.py 会把那个
+        # 文件剥一遍塞进盲测包发出去——答案文件不该有这本事。
+        if not re.fullmatch(
+                rf"lab/{re.escape(s['skill'])}/sample-[ab]\.(java|xml|cpp)",
+                s["file"]):
+            problems.append(f"样本路径不对(应为 lab/<skill>/sample-a|b.*): {s['file']}")
+        if s["file"] in seen_files:
+            problems.append(f"样本重复登记: {s['file']}")
+        seen_files.add(s["file"])
         f = ROOT / s["file"]
-        if not f.is_file() or f.stat().st_size == 0:
-            problems.append(f"样本文件缺失或为空: {s['file']}")
+        if f.is_symlink() or not f.is_file() or f.stat().st_size == 0:
+            problems.append(f"样本文件缺失/为空/是符号链接: {s['file']}")
         if s["verdict"] not in ("vuln", "clean"):
             problems.append(f"期望结论写错了: {s['file']} -> {s['verdict']}")
+    for skill in sorted(set(by_skill) - set(skills)):
+        problems.append(f"expected.json 里有不存在的 skill: {skill}")
     for skill in skills:
         got = by_skill.get(skill, [])
         verdicts = sorted(s["verdict"] for s in got)
@@ -63,15 +87,24 @@ def load_verdicts(path):
     if isinstance(data, dict) and "verdicts" in data:
         data = data["verdicts"]
     if isinstance(data, list):
-        data = {item["file"]: item["verdict"] for item in data}
-    out = {}
-    for k, v in data.items():
-        out[k] = ALIASES.get(str(v).strip().lower())
-    return out
+        items = {}
+        for item in data:
+            if not isinstance(item, dict) or "file" not in item \
+                    or "verdict" not in item:
+                raise ValueError(f"verdicts 列表项格式不对: {item!r}")
+            items[item["file"]] = item["verdict"]
+        data = items
+    if not isinstance(data, dict):
+        raise ValueError("verdicts.json 格式不对:要 {\"文件\": \"vuln|clean\"}")
+    return {k: ALIASES.get(str(v).strip().lower()) for k, v in data.items()}
 
 
 def main(argv):
-    samples = load_expected()
+    try:
+        samples = load_expected()
+    except (OSError, ValueError) as e:
+        print(f"expected.json 读不了: {e}", file=sys.stderr)
+        return 2
     problems = check(samples)
     if problems:
         print("靶场本身有问题:")
@@ -85,12 +118,25 @@ def main(argv):
         print("用法: python3 lab/score.py verdicts.json   # 格式见 lab/verdicts.template.json")
         return 0
 
-    strict = "--strict" in argv
-    files = [a for a in argv if not a.startswith("--")]
+    strict = False
+    files = []
+    for a in argv:
+        if a == "--strict":
+            strict = True
+        elif a.startswith("--"):
+            print(f"不认识的参数: {a}", file=sys.stderr)
+            print("用法: python3 lab/score.py [--strict] verdicts.json", file=sys.stderr)
+            return 2
+        else:
+            files.append(a)
     if len(files) != 1:
         print("用法: python3 lab/score.py [--strict] verdicts.json", file=sys.stderr)
         return 2
-    verdicts = load_verdicts(files[0])
+    try:
+        verdicts = load_verdicts(files[0])
+    except (OSError, ValueError) as e:
+        print(f"verdicts 读不了: {e}", file=sys.stderr)
+        return 2
 
     tp = fp = fn = tn = unknown = 0
     rows = {}
@@ -115,6 +161,9 @@ def main(argv):
 
     for skill in sorted(rows):
         print(f"{skill}: " + "; ".join(rows[skill]))
+    extra = sorted(set(verdicts) - {s["file"] for s in samples})
+    if extra:
+        print(f"提醒:verdicts 里有样本中不存在的条目,已忽略:{', '.join(extra)}")
     total_vuln = tp + fn
     total_clean = tn + fp
     print()

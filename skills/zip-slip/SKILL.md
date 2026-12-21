@@ -88,8 +88,10 @@ load or execute them afterwards?**
   外部参数（intent extra、配置文件），那校验形同虚设，
   联动 exported-components / deep-link 一起看。
 - **符号链接 entry。** zip 里可以塞 symlink，后续 entry 穿过
-  symlink 写到外面。只查字符串路径的校验挡不住这个，
-  解压库支不支持 symlink 要确认。
+  symlink 写到外面。只查 entry 名字字符串的校验挡不住；
+  每条 entry 落盘前都做 canonical 落点校验的能挡（canonical
+  会解析已存在的 symlink 父目录），但校验和写入之间有竞态、
+  或解压库自己先建 symlink 再写文件的要单独确认。
 - **SDK 里的解压不等于 App 的漏洞。** 广告/统计 SDK 解自己的
   资源包，包来自 SDK 服务器——归属写清，严重程度按
   "需要先攻破 SDK 服务器"打折，别直接算 App 头上。

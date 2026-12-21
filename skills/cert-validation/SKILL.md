@@ -95,7 +95,8 @@ the user thinks it's encrypted.
 ## False-positive exclusions / 误报排除
 
 - 弱校验只在 debug 构建存在，release 已移除 → 不报
-- 自定义 TrustManager 实现完整（验链+验域名）→ 不报
+- 自定义 TrustManager 验链完整、且 HostnameVerifier 单独验域名
+  （TrustManager 本身不管域名，别把两件事混成一件）→ 不报
 - 弱校验只覆盖公开静态资源且无凭据传输 → 降为 Low/建议
 - pinning 缺失本身不算漏洞，只写加固建议（不占 Low 发现位），
   除非目标计划明确要求或接口极敏感且计划接受此类报告

@@ -70,11 +70,16 @@ key location, and what data is actually being protected — together.
      tag 校验失败必须拒绝，不能 catch 后继续用明文
 3. **查 IV / nonce / 随机数。**
    - IV 写死、全零、由时间戳/设备号推导 → CBC 泄露明文前缀
-     关系，GCM 下 nonce 重用直接危及 key 本身
+     相等关系；GCM nonce 重用泄露两条明文的异或、且认证密钥
+     可被恢复伪造 tag（不是直接拿到加密 key，别写过头）
    - GCM nonce 必须每条消息唯一，随机生成并随密文存储/传输
      是正常做法（IV 不是秘密，存一起不算问题）
-   - 生成 key、token、验证码用 `java.util.Random`、固定种子
-     `SecureRandom(byte[])`、或 `Math.random` → 可预测，按真问题报
+   - 生成 key、token、验证码用 `java.util.Random` 或
+     `Math.random` → 可预测，按真问题报。固定种子
+     `SecureRandom(byte[])` / `setSeed(写死值)` 要看 provider：
+     有些实现只把种子混进系统熵、并不确定性复现，有些
+     （如 SHA1PRNG 先 setSeed 再取数）是确定性的——拿复现
+     证据定级，别只凭出现 setSeed 就报可预测
 4. **查 key 的一生。** key 从哪来（Keystore 生成 / 服务端下发 /
    口令派生 / 写死在代码里）、存在哪、能不能导出、换设备/重装
    后还在不在：

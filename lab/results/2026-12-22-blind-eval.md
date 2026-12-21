@@ -132,3 +132,9 @@
 | sample-28.java | exported-components | vuln | vuln | TP | intent redirection of caller-supplied next_intent + caller URL download (exported-components). |
 | sample-29.java | deep-link | vuln | vuln | TP | unvalidated target opened with token appended (deep-link open redirect + token leak). |
 | sample-30.xml | fileprovider | clean | clean | TN | paths scoped to shared_images subdir only (fileprovider exclusion). |
+
+注(2026-12-22 之后补的):这轮跑完后改过两个 clean 样本——
+native-so 的长度校验补了 `len == 0`(原来 len=0 时会读未初始化的
+header[0],clean 样本自己有个真 bug)、dynamic-code-loading 的
+clean 样本补了版本号防回滚。判定结论没变,但上面数字对应的是
+改之前的包,别拿它当当前样本的实测。

@@ -98,7 +98,9 @@ execution door. Check source, signature, and storage location.
 
 ## False-positive exclusions / 误报排除
 
-- 加载包验固定公钥签名且校验失败拒绝加载 → 不报
+- 加载包验固定公钥签名、校验失败拒绝加载、且有版本号/
+  新鲜度防回滚（旧版也是真签名，光验签防不住降级到带
+  已知漏洞的旧包）→ 不报；只有验签没防回滚的降级报
 - 只加载 assets 内自带代码、落盘私有目录 → 不报
 - 下载走 HTTPS 且证书校验完整、URL 不可外部指定 → 只能降级
   不能排除：HTTPS 防中间人，防不住服务端被攻破/回滚/供应链

@@ -3,7 +3,7 @@ name: cleartext-traffic
 description: Audit Android network security config and cleartext HTTP usage in an APK or decompiled source. Use when asked to check cleartext traffic, usesCleartextTraffic, network security config, or MITM exposure over HTTP. Distinguishes config flags from actual sensitive data over HTTP; TrustManager/hostname/pinning implementation belongs to cert-validation.
 ---
 
-# Cleartext & TLS Audit / 明文流量与证书校验审计
+# Cleartext Audit / 明文流量审计（证书校验归 cert-validation）
 
 `usesCleartextTraffic="true"` 只是故事的开头，不是结论。真正要回答
 的是：**什么数据在走明文 / 弱校验的通道，中间人能拿到什么？**
@@ -54,10 +54,9 @@ The flag is the beginning of the story, not the finding. Answer this:
 1. **先看配置层。** manifest 的 `usesCleartextTraffic`、
    `networkSecurityConfig` 指向的 XML：
    - 全局 cleartext 开了，还是只对个别域名开？
-   - `trust-anchors` 里有没有信任用户 CA（`<certificates src="user"/>`）
-     ——信任用户 CA 意味着装个证书就能抓包，release 包里出现这个
-     基本是调试配置忘了删
-   - 有没有 pin-set（证书锁定），pin 的是主域名还是摆设
+   - `trust-anchors` 信任用户 CA、pin-set 这类 TLS 校验配置
+     不在本 skill 定级：看到信号转 cert-validation 主报，
+     本 skill 只交叉引用（同一配置别两边各报一条、等级还不同）
 2. **再看代码层，别停在配置。**
    - grep `http://` 硬编码地址，逐个看传什么数据
    - 自定义 TrustManager / HostnameVerifier / pinning 实现
@@ -89,9 +88,10 @@ The flag is the beginning of the story, not the finding. Answer this:
 - **network config 只配了一半。** base-config 禁明文，
   domain-config 给某个域名开了口子——那个域名往往是老接口，
   传的数据反而更敏感。逐个 domain 看。
-- **信任用户 CA 是 release 包的常见事故。** 开发时为了抓包加的
-  `<certificates src="user"/>`，打包时忘了去掉。这一条单独就值得报，
-  因为它让任何能装证书的人（企业 MDM、恶意描述文件）都能中间人。
+- **信任用户 CA 转 cert-validation。** 开发时为了抓包加的
+  `<certificates src="user"/>` 打包忘了去掉，是真问题，但归
+  cert-validation 主报（它那边按敏感域名定级）；本 skill 只在
+  明文通道的证据里交叉引用，不重复报。
 - **Pin 了但 pin 的是错的。** 先分清平台默认和 App 代码：NSC
   pin-set 过期后只是 pinning 不再生效，正常 TLS 链+域名校验
   照常做，不会 fallback 到不校验；OkHttp CertificatePinner
@@ -127,8 +127,8 @@ The flag is the beginning of the story, not the finding. Answer this:
 
 - **Critical**：凭据/token 走明文 HTTP 且可中间人（空校验
   TrustManager 那条归 cert-validation 定级，这里只交叉引用）
-- **High**：个人信息明文传输；信任用户 CA + 敏感接口
-  （SSL proceed 归 webview-bridge 主报）
+- **High**：个人信息明文传输（信任用户 CA 归 cert-validation、
+  SSL proceed 归 webview-bridge 主报，这里只交叉引用）
 - **Medium**：非敏感个人信息明文；个别域名 cleartext 传业务数据
 - **Low**：配置不规范但数据面有限；纯公开数据明文只写建议，
   不占 Low 发现位
@@ -153,6 +153,6 @@ The flag is the beginning of the story, not the finding. Answer this:
 中间人可窃取账号凭据，导致账号接管。
 
 ### 修复建议
-全站 HTTPS；移除 cleartext 配置；network config 不要信任用户 CA；
-敏感域名考虑证书锁定。
+全站 HTTPS；移除 cleartext 配置（信任用户 CA / 证书锁定的
+修复见 cert-validation 的发现）。
 ```

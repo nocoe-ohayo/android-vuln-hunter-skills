@@ -96,8 +96,9 @@ A JS bridge is not automatically RCE. One question decides everything:
 - **Bridge 方法名混淆。** 混淆后 `@JavascriptInterface` 方法名可能
   变短，但注解还在。按注解找，不要按方法名猜。
 - **`loadDataWithBaseURL` 的 baseUrl 陷阱。** baseUrl 设成
-  `file:///` 的时候，页面里的相对请求能读本地文件，看着像加载
-  字符串，其实权限大得很。
+  `file:///` 且 `setAllowFileAccess` / universal access 开着时，
+  页面里的相对请求能读本地文件；file access 关着时光 baseUrl
+  是 file:// 还不够，条件要凑齐再下结论。
 - **第三方 SDK 的 WebView 别算到 App 头上。** 广告 SDK、支付 SDK
   都有自己的 WebView 和 bridge。先分清是谁的，报的时候写清归属，
   不然厂商一句"这是 SDK 的问题"就把报告打回来。（查 SDK 归属

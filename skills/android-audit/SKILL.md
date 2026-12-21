@@ -176,7 +176,7 @@ dynamic / zip）。入口先行是因为链的起点决定后面发现的
 扫描器输出是线索，不是结论。流程：
 
 ```bash
-# apkhawk 先扫一遍（34 条规则），JSON 里每条 finding 带
+# apkhawk 先扫一遍（41 条规则，编号 AH001–AH096 是类别分段），JSON 里每条 finding 带
 # rule_id / severity（小写）/ title / detail / evidence / remediation
 apkhawk app.apk --format json > apkhawk.json
 ```

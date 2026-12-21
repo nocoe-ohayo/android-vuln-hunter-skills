@@ -70,7 +70,7 @@
       "skill": "dynamic-code-loading",
       "file": "lab/dynamic-code-loading/sample-b.java",
       "verdict": "clean",
-      "why": "HTTPS + 预置公钥验签 + 私有目录 + 只读, 加载前把来源钉死了。"
+      "why": "HTTPS + 预置公钥验签 + 版本号防回滚 + 私有目录 + 只读, 加载前把来源和新旧都钉死了。"
     },
     {
       "skill": "exported-components",
@@ -124,7 +124,7 @@
       "skill": "native-so",
       "file": "lab/native-so/sample-a.cpp",
       "verdict": "clean",
-      "why": "长度先校验、返回值都查、输入是自有缓存文件, 还开了 fortify/canary。"
+      "why": "长度先校验(含 len=0)、返回值都查、输入是自有缓存文件, 还开了 fortify/canary。"
     },
     {
       "skill": "native-so",

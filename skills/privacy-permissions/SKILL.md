@@ -79,7 +79,8 @@ and where the data goes — especially through third-party SDKs.
 
 ## Android 版本矩阵 / Version notes
 
-- Android 10+ 普通 App 拿不到 IMEI、MAC 已随机化、后台读不了剪贴板；ANDROID_ID 按签名作用域，别按老经验报。
+- Android 10+ 普通 App 拿不到 IMEI、MAC 已随机化、后台读不了剪贴板；ANDROID_ID 在 Android 8+ 按「签名 key + 用户 + 设备」作用域
+  （同签名 App 之间相同、换签名就变），别按老经验报。
 - Android 11+ 有 package visibility，Android 13 媒体权限拆分；`QUERY_ALL_PACKAGES`、`AD_ID` 和特殊访问（无障碍/通知监听）也要查，别只盯危险权限。
 
 ## Pitfalls / 踩坑记录

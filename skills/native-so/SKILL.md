@@ -101,7 +101,8 @@ can reach the native code, what input it parses, and how it was built.
 
 - 知名第三方库、版本较新、输入不可达 → 不报
 - so 里只有公开标识/算法常量，无真密钥 → 不报
-- 加固缺失但无已知内存问题 → 低或仅作建议
+- 加固缺失但无已知内存问题 → 仅作建议，不占 Low 发现位
+  （和流程第 4 步「单独缺失不算漏洞」同一口径）
 - 符号未 strip 单独出现 → 建议项，不算漏洞
 
 ## Evidence requirements / 证据要求
@@ -122,8 +123,8 @@ can reach the native code, what input it parses, and how it was built.
 - **High**：老版本库 CVE 且输入可达（so 内硬编码真密钥归
   hardcoded-secrets 定级，这里不重复）
 - **Medium**：加固多项缺失叠加潜在内存问题
-- **Low**：符号未 strip 等信息面问题（16KB 对齐是兼容问题，
-  单独标注，不占 Low 发现位）
+- **Low**：有可达入口但影响有限的信息面问题（符号未 strip、
+  加固缺失、16KB 对齐单独出现都只是建议，不占 Low 发现位）
 
 ## Report template / 报告模板
 

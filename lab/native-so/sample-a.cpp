@@ -7,7 +7,7 @@ Java_com_example_Parser_parse(JNIEnv* env, jobject thiz, jstring path) {
     if (!f) { env->ReleaseStringUTFChars(path, p); return -1; }
     char header[64];
     uint32_t len;
-    if (fread(&len, 4, 1, f) != 1 || len > sizeof(header)) {
+    if (fread(&len, 4, 1, f) != 1 || len == 0 || len > sizeof(header)) {
         fclose(f);
         env->ReleaseStringUTFChars(path, p);
         return -1;                   // 长度先验再读
