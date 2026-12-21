@@ -9,7 +9,6 @@
   "files": [
     "bin/",
     "skills/",
-    "examples/",
     "lab/",
     "install.sh",
     "README.md",
