@@ -154,7 +154,7 @@ verdicts and harness output are in the same folder.
 The skills do the judging; these two small tools do the fast first pass. Both are mine:
 
 - [apkhawk](https://github.com/nocoe-ohayo/apkhawk) — a zero-dependency APK security scanning CLI
-  that gives a first-look report in a second, with 34 rules (numbered AH001–AH080 in category ranges, not 80 rules).
+  that gives a first-look report in a second, with 41 rules (numbered AH001–AH096 in category ranges, not 96 rules).
 - [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — a fingerprint database of
   63 Chinese SDKs, for checking which third-party SDKs are stuffed into an app.
 
@@ -180,6 +180,6 @@ MIT License.
 
 - [MetaXray](https://github.com/nocoe-ohayo/metaxray) — zero-upload image metadata audit/cleanup, runs locally in the browser, recheck 100→0
 - [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — Chinese Android SDK fingerprint database + detection CLI, 63 SDKs
-- [APKHawk](https://github.com/nocoe-ohayo/apkhawk) — zero-dependency APK security scanning CLI, 34 rules, SARIF output
+- [APKHawk](https://github.com/nocoe-ohayo/apkhawk) — zero-dependency APK security scanning CLI, 41 rules, SARIF output
 - **android-vuln-hunter-skills** (this repo) — 16 Agent Skills that teach an AI to audit an APK like an Android security researcher
 - [VulnTriage MCP](https://github.com/nocoe-ohayo/vulntriage-mcp) — deterministic vulnerability triage MCP tool: scoring / CVSS / dedup / Jira drafts
