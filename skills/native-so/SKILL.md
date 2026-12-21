@@ -13,6 +13,23 @@ APK 里塞几个 so 是常态，审计时最容易两个极端：要么全跳过
 Don't skip .so files, and don't report them on sight either. Ask who
 can reach the native code, what input it parses, and how it was built.
 
+## 安全门 / Safety gate（先过这一关）
+
+- **授权目标**：只测自己的 App、或赏金/授权测试范围内明确列出的
+  包名与后端。自己设备 ≠ 有权测装在上面的任何 App，更不等于有权
+  打它的线上服务；范围没写清就只做静态分析，不发 PoC。
+- **测试账号、无状态变更**：用专门的测试账号和假数据；PoC 不做
+  转账、删号、改密、发消息、下单这类改状态的动作，能用只读
+  探针证明就别真执行。可能触发的，先停下来确认。
+- **不外发真实 token**：验证页面/请求只回连自己控制的本地地址，
+  只带假标记（如 `poc-marker`），真实 token/cookie 不出设备、
+  不进截图和日志，证据一律打码。
+- **adb shell ≠ 普通 App**：shell 是 UID 2000，有特殊权限。
+  adb 能触发只能证明入口存在，证明不了普通第三方 App 能利用；
+  结论要写清验证身份，关键发现用普通权限的测试 App 复验。
+- 报告里记录：授权范围、targetSdk、设备 Android 版本、攻击者
+  身份（远程链接 / 本地普通 App / 已登录用户等）和交互前提。
+
 ## When to use / 触发条件
 
 - APK 里有 `lib/` 下的 so，尤其自研的（非知名第三方库）
@@ -43,6 +60,12 @@ can reach the native code, what input it parses, and how it was built.
 6. **验证。** 内存类问题用畸形输入喂 JNI 入口，看崩不崩、
    崩在哪（logcat 的 tombstone）。只在自己设备/模拟器上喂
    自己构造的样本，不做利用开发，崩溃证据足够定级。
+
+## Android 版本矩阵 / Version notes
+
+- public JNI 方法不等于外部可达：先证明攻击者输入能送到入口，送不到就只是内部函数。
+- 稳定崩溃多半是 DoS，定 Critical 要有内存破坏可利用的证据，别只凭 tombstone。
+- 16KB 对齐看 target API 35+ 的要求和 Play 当期政策（截止有延期，写报告时查最新口径），不对齐主要是兼容问题不是漏洞。
 
 ## Pitfalls / 踩坑记录
 
@@ -77,12 +100,19 @@ can reach the native code, what input it parses, and how it was built.
 
 ## Severity guide / 严重程度
 
-- **Critical**：外部输入可达的 native 解析入口可稳定崩溃/疑似内存破坏
+定级先写前提：攻击者位置、要不要用户交互、要不要登录、验证身份
+（普通 App / adb shell）。前提越苛刻等级越往下压；没实测的发现
+最高按 Medium 写并标注待验证，Critical 只给已实测、影响明确的。
+
+- **Critical**：外部输入可达且有内存破坏可利用证据（仅稳定崩溃先按 High/DoS 写）
 - **High**：so 内硬编码真密钥，或老版本库 CVE 且输入可达
 - **Medium**：加固多项缺失叠加潜在内存问题，或密钥为内部接口凭证
 - **Low**：符号未 strip、16KB 对齐等兼容/信息面问题
 
 ## Report template / 报告模板
+
+下面是句式骨架，不是结论：没实测到的写「疑似/待验证」，
+证据栏只填真跑出来的结果，跑不出来的就写卡在哪。
 
 ```markdown
 ## [so 名] JNI 入口处理外部文件时 [崩溃/密钥泄露]

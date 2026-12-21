@@ -12,6 +12,23 @@ Deep link 是 App 对外开的远程入口：一条链接就能从浏览器、�
 A deep link is a remote entry point. The whole audit is one question:
 **where does each URI parameter end up?**
 
+## 安全门 / Safety gate（先过这一关）
+
+- **授权目标**：只测自己的 App、或赏金/授权测试范围内明确列出的
+  包名与后端。自己设备 ≠ 有权测装在上面的任何 App，更不等于有权
+  打它的线上服务；范围没写清就只做静态分析，不发 PoC。
+- **测试账号、无状态变更**：用专门的测试账号和假数据；PoC 不做
+  转账、删号、改密、发消息、下单这类改状态的动作，能用只读
+  探针证明就别真执行。可能触发的，先停下来确认。
+- **不外发真实 token**：验证页面/请求只回连自己控制的本地地址，
+  只带假标记（如 `poc-marker`），真实 token/cookie 不出设备、
+  不进截图和日志，证据一律打码。
+- **adb shell ≠ 普通 App**：shell 是 UID 2000，有特殊权限。
+  adb 能触发只能证明入口存在，证明不了普通第三方 App 能利用；
+  结论要写清验证身份，关键发现用普通权限的测试 App 复验。
+- 报告里记录：授权范围、targetSdk、设备 Android 版本、攻击者
+  身份（远程链接 / 本地普通 App / 已登录用户等）和交互前提。
+
 ## When to use / 触发条件
 
 - 审计 deep link / App Links / URL scheme
@@ -42,9 +59,17 @@ A deep link is a remote entry point. The whole audit is one question:
 4. **查 App Links 验证。** autoVerify 的域名，assetlinks.json
    是否存在、包名和指纹对不对。验证失败的 App Links 和普通
    deep link 没区别，报告里要写清。
-5. **验证。** adb 直接打：
-   `adb shell am start -a android.intent.action.VIEW -d "myapp://host/path?param=value"`
-   能触发的都触发一遍，截图或录屏留证。
+5. **验证。** 只挑无状态变更的链接打（改设置/支付/删号类
+   只看代码不真触发），用测试账号：
+   `adb shell am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "myapp://host/path?param=value"`
+   注意 URL 里 `&`、`$` 要转义；adb 是 shell 身份，
+   结论里写清，关键链路用普通 App 或浏览器点链接复验。
+
+## Android 版本矩阵 / Version notes
+
+- Android 12+ 未通过域名验证的 App Links 会直接去浏览器，autoVerify 要域名、assetlinks、包名、签名指纹全对才算数。
+- OAuth 回调被截获先看有没有 PKCE：有 PKCE 时拿到 code 也换不了 token，定级完全不同。
+- `pathPattern` 是 Android 的 glob 式匹配，不是正则，别按正则语义推导放行范围。
 
 ## Pitfalls / 踩坑记录
 
@@ -81,13 +106,20 @@ A deep link is a remote entry point. The whole audit is one question:
 
 ## Severity guide / 严重程度
 
-- **Critical**：链接直达敏感操作无确认（转账、改密）、OAuth token 可截获
+定级先写前提：攻击者位置、要不要用户交互、要不要登录、验证身份
+（普通 App / adb shell）。前提越苛刻等级越往下压；没实测的发现
+最高按 Medium 写并标注待验证，Critical 只给已实测、影响明确的。
+
+- **Critical**：链接直达敏感操作无确认（转账、改密）且已实测；OAuth 回调可截获且无 PKCE
 - **High**：参数进 WebView 任意 URL、内部敏感页面未登录直达、
   文件路径穿越
 - **Medium**：开放重定向到钓鱼页、非敏感内部页面直达
 - **Low**：scheme 可抢注但无敏感数据流经
 
 ## Report template / 报告模板
+
+下面是句式骨架，不是结论：没实测到的写「疑似/待验证」，
+证据栏只填真跑出来的结果，跑不出来的就写卡在哪。
 
 ```markdown
 ## Deep Link 参数 [param] 未校验可 [影响]

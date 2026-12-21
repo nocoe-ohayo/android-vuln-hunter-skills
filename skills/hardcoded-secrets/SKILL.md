@@ -12,6 +12,23 @@ description: Audit hardcoded secrets and credentials in an APK or decompiled sou
 An `api_key` string is not automatically a leak. Three questions first:
 **real secret or public identifier? What can it do? Who pays if it leaks?**
 
+## 安全门 / Safety gate（先过这一关）
+
+- **授权目标**：只测自己的 App、或赏金/授权测试范围内明确列出的
+  包名与后端。自己设备 ≠ 有权测装在上面的任何 App，更不等于有权
+  打它的线上服务；范围没写清就只做静态分析，不发 PoC。
+- **测试账号、无状态变更**：用专门的测试账号和假数据；PoC 不做
+  转账、删号、改密、发消息、下单这类改状态的动作，能用只读
+  探针证明就别真执行。可能触发的，先停下来确认。
+- **不外发真实 token**：验证页面/请求只回连自己控制的本地地址，
+  只带假标记（如 `poc-marker`），真实 token/cookie 不出设备、
+  不进截图和日志，证据一律打码。
+- **adb shell ≠ 普通 App**：shell 是 UID 2000，有特殊权限。
+  adb 能触发只能证明入口存在，证明不了普通第三方 App 能利用；
+  结论要写清验证身份，关键发现用普通权限的测试 App 复验。
+- 报告里记录：授权范围、targetSdk、设备 Android 版本、攻击者
+  身份（远程链接 / 本地普通 App / 已登录用户等）和交互前提。
+
 ## When to use / 触发条件
 
 - 审计硬编码密钥、凭据、云服务 AccessKey、私钥
@@ -46,6 +63,11 @@ An `api_key` string is not automatically a leak. Three questions first:
    基于代码与文档判定"。
 5. **脱敏。** 报告里密钥只露前后各 4 位，中间打码。完整密钥
    贴进报告等于二次泄露，平台审核会直接打回来。
+
+## Android 版本矩阵 / Version notes
+
+- Firebase / 地图类 key 不是一律排除：查有没有做 API restriction 和 App（包名+签名）restriction，没限制的 key 可被盗刷配额。
+- SDK appkey 和真密钥分开：appkey 本身多为标识，定级看它能换到什么，别和模板里互相打架。
 
 ## Pitfalls / 踩坑记录
 
@@ -84,6 +106,10 @@ An `api_key` string is not automatically a leak. Three questions first:
 
 ## Severity guide / 严重程度
 
+定级先写前提：攻击者位置、要不要用户交互、要不要登录、验证身份
+（普通 App / adb shell）。前提越苛刻等级越往下压；没实测的发现
+最高按 Medium 写并标注待验证，Critical 只给已实测、影响明确的。
+
 - **Critical**：云服务完整密钥对（可读写数据/刷付费资源）、
   支付私钥、JWT 签名密钥
 - **High**：单服务管理 token、数据库凭据、能签发用户 token 的密钥
@@ -91,6 +117,9 @@ An `api_key` string is not automatically a leak. Three questions first:
 - **Low**：只有 Id 无 Secret、测试环境密钥混入生产包
 
 ## Report template / 报告模板
+
+下面是句式骨架，不是结论：没实测到的写「疑似/待验证」，
+证据栏只填真跑出来的结果，跑不出来的就写卡在哪。
 
 ```markdown
 ## APK 内硬编码 [服务名] 密钥，可 [影响]

@@ -118,7 +118,7 @@ actually attacker-controlled, and keeps only findings it can prove.
 
 ### 证据
 登录后查看私有目录，refresh_token 以明文保存（打码截图）；
-adb backup 可完整导出该文件。
+备份规则未排除该文件（云备份/D2D 实测能带走才下此结论）。
 
 ### 已排除（误报）
 - 导出 Activity MainActivity：Launcher 入口，不信任外部参数，排除
@@ -142,7 +142,9 @@ both zero-dependency.
 
 ## 说明 / Notes
 
-- 只用于审计你自己的 App、或漏洞赏金计划授权范围内的目标。
+- 只用于审计你自己的 App、或漏洞赏金计划授权范围内的目标；
+  用测试账号、不做改状态的 PoC、不外发真实 token，adb shell
+  的结果不等于普通 App 能利用。每个 Skill 开头都有安全门。
   For your own apps and authorized bug-bounty scope only.
 - Skill 里的方法都是静态分析 + 本地验证，不碰线上服务。
   Static analysis and local verification only — nothing here touches

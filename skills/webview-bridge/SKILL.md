@@ -12,6 +12,23 @@ bridge 就是后门；页面来源锁死，bridge 就是正常功能。
 A JS bridge is not automatically RCE. One question decides everything:
 **who can make this WebView load a page they control?**
 
+## 安全门 / Safety gate（先过这一关）
+
+- **授权目标**：只测自己的 App、或赏金/授权测试范围内明确列出的
+  包名与后端。自己设备 ≠ 有权测装在上面的任何 App，更不等于有权
+  打它的线上服务；范围没写清就只做静态分析，不发 PoC。
+- **测试账号、无状态变更**：用专门的测试账号和假数据；PoC 不做
+  转账、删号、改密、发消息、下单这类改状态的动作，能用只读
+  探针证明就别真执行。可能触发的，先停下来确认。
+- **不外发真实 token**：验证页面/请求只回连自己控制的本地地址，
+  只带假标记（如 `poc-marker`），真实 token/cookie 不出设备、
+  不进截图和日志，证据一律打码。
+- **adb shell ≠ 普通 App**：shell 是 UID 2000，有特殊权限。
+  adb 能触发只能证明入口存在，证明不了普通第三方 App 能利用；
+  结论要写清验证身份，关键发现用普通权限的测试 App 复验。
+- 报告里记录：授权范围、targetSdk、设备 Android 版本、攻击者
+  身份（远程链接 / 本地普通 App / 已登录用户等）和交互前提。
+
 ## When to use / 触发条件
 
 - 审计 WebView、JS Bridge、混合 App（Cordova/Ionic/自研容器）
@@ -34,19 +51,27 @@ A JS bridge is not automatically RCE. One question decides everything:
      `example.com.evil.com` 都能过）
 3. **盘点 Bridge 暴露面。** 每个 `@JavascriptInterface` 方法问：
    它能干什么？读文件、拿 token、调支付、装包、打开任意组件？
-   方法越敏感，页面来源要求越严。注意 minSdk < 17 的老问题
+   方法越敏感，页面来源要求越严。注意 targetSdk < 17 的老问题
    （反射拿 Runtime）现在基本绝种，别拿它凑数。
 4. **查文件访问设置：**
-   - `setAllowFileAccess(true)` + 能加载外部页面 = 网页读本地文件
+   - `setAllowFileAccess(true)` 还要看页面能否导航到 file://，
+     条件齐了才谈得上读本地文件，别一步跳到结论
    - `setAllowFileAccessFromFileURLs` /
      `setAllowUniversalAccessFromFileURLs` 开了基本就是送分题
    - `setJavaScriptEnabled(true)` 本身不是漏洞，别单独报
 5. **查 SSL 错误处理。** `onReceivedSslError` 里直接 `handler.proceed()`
    的，等于证书校验不存在，中间人随便看。这一条经常和明文流量
    一起出现，联动 cleartext-traffic Skill。
-6. **验证。** 能构造测试页面的构造：一个调用 bridge 方法并把结果
-   外发的 HTML，通过 deep link / Intent 喂进去。写不出完整 PoC 的，
-   把链路贴全：入口参数 → loadUrl → bridge 方法 → 敏感操作。
+6. **验证。** 构造本地测试页调用 bridge 方法，只回连自己
+   控制的本地地址、只带假标记证明调通了，真实 token 不外发。
+   写不出完整 PoC 的，把链路贴全：
+   入口参数 → loadUrl → bridge 方法 → 敏感操作。
+
+## Android 版本矩阵 / Version notes
+
+- `@JavascriptInterface` 的强制点看 targetSdk ≥ 17，不是 minSdk。
+- `setAllowFileAccess` 在 targetSdk ≥ 30 默认 false；开着 + 外部页面也不自动等于读本地文件，还要看能不能导航到 file:// 等条件。`setAllowContentAccess` 默认 true，别漏。
+- mixed content、file URL 跨域开关按 targetSdk 版本分界逐个核对。
 
 ## Pitfalls / 踩坑记录
 
@@ -87,6 +112,10 @@ A JS bridge is not automatically RCE. One question decides everything:
 
 ## Severity guide / 严重程度
 
+定级先写前提：攻击者位置、要不要用户交互、要不要登录、验证身份
+（普通 App / adb shell）。前提越苛刻等级越往下压；没实测的发现
+最高按 Medium 写并标注待验证，Critical 只给已实测、影响明确的。
+
 - **Critical**：外部可控页面 + bridge 能拿 token / 执行特权操作
 - **High**：外部可控页面 + bridge 读文件/调敏感功能；SSL proceed +
   页面加载登录态内容
@@ -95,6 +124,9 @@ A JS bridge is not automatically RCE. One question decides everything:
 - **Low**：设置不规范但无实际可控入口（只写建议，不算漏洞）
 
 ## Report template / 报告模板
+
+下面是句式骨架，不是结论：没实测到的写「疑似/待验证」，
+证据栏只填真跑出来的结果，跑不出来的就写卡在哪。
 
 ```markdown
 ## [WebView 所在页面] 外部页面可调用 JS Bridge 获取 [敏感数据/操作]

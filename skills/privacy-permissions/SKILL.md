@@ -14,6 +14,23 @@ A long permission list is not a finding. Check whether permissions
 match features, whether anything reads sensitive data before consent,
 and where the data goes — especially through third-party SDKs.
 
+## 安全门 / Safety gate（先过这一关）
+
+- **授权目标**：只测自己的 App、或赏金/授权测试范围内明确列出的
+  包名与后端。自己设备 ≠ 有权测装在上面的任何 App，更不等于有权
+  打它的线上服务；范围没写清就只做静态分析，不发 PoC。
+- **测试账号、无状态变更**：用专门的测试账号和假数据；PoC 不做
+  转账、删号、改密、发消息、下单这类改状态的动作，能用只读
+  探针证明就别真执行。可能触发的，先停下来确认。
+- **不外发真实 token**：验证页面/请求只回连自己控制的本地地址，
+  只带假标记（如 `poc-marker`），真实 token/cookie 不出设备、
+  不进截图和日志，证据一律打码。
+- **adb shell ≠ 普通 App**：shell 是 UID 2000，有特殊权限。
+  adb 能触发只能证明入口存在，证明不了普通第三方 App 能利用；
+  结论要写清验证身份，关键发现用普通权限的测试 App 复验。
+- 报告里记录：授权范围、targetSdk、设备 Android 版本、攻击者
+  身份（远程链接 / 本地普通 App / 已登录用户等）和交互前提。
+
 ## When to use / 触发条件
 
 - 隐私合规审计、上架前自查（应用商店驳回高频原因）
@@ -46,6 +63,11 @@ and where the data goes — especially through third-party SDKs.
 6. **验证。** 全新安装、拒绝隐私政策或不点同意，抓包看
    有没有请求带标识符/定位出去；同意后对比请求差异。
    截图和抓包记录留证，敏感字段打码。
+
+## Android 版本矩阵 / Version notes
+
+- Android 10+ 普通 App 拿不到 IMEI、MAC 已随机化、后台读不了剪贴板；ANDROID_ID 按签名作用域，别按老经验报。
+- Android 11+ 有 package visibility，Android 13 媒体权限拆分；`QUERY_ALL_PACKAGES`、`AD_ID` 和特殊访问（无障碍/通知监听）也要查，别只盯危险权限。
 
 ## Pitfalls / 踩坑记录
 
@@ -82,12 +104,19 @@ and where the data goes — especially through third-party SDKs.
 
 ## Severity guide / 严重程度
 
+定级先写前提：攻击者位置、要不要用户交互、要不要登录、验证身份
+（普通 App / adb shell）。前提越苛刻等级越往下压；没实测的发现
+最高按 Medium 写并标注待验证，Critical 只给已实测、影响明确的。
+
 - **Critical**：同意前采集敏感数据并外发，或短信/通讯录内容上传第三方
 - **High**：过度索权且实际读取敏感数据，政策未披露
 - **Medium**：标识符滥读、SDK 申报与实际不符、剪贴板自动读取
 - **Low**：权限冗余、披露不完整但无实际多采集
 
 ## Report template / 报告模板
+
+下面是句式骨架，不是结论：没实测到的写「疑似/待验证」，
+证据栏只填真跑出来的结果，跑不出来的就写卡在哪。
 
 ```markdown
 ## 未同意隐私政策前即采集 [数据类型] 并上传 [接收方]

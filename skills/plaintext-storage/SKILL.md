@@ -12,6 +12,23 @@ token 明文 + allowBackup，和主题设置明文，完全是两回事。
 Storing things locally isn't the bug — storing *what*, readable by
 *whom*, is. A plaintext token with backups on is not a theme setting.
 
+## 安全门 / Safety gate（先过这一关）
+
+- **授权目标**：只测自己的 App、或赏金/授权测试范围内明确列出的
+  包名与后端。自己设备 ≠ 有权测装在上面的任何 App，更不等于有权
+  打它的线上服务；范围没写清就只做静态分析，不发 PoC。
+- **测试账号、无状态变更**：用专门的测试账号和假数据；PoC 不做
+  转账、删号、改密、发消息、下单这类改状态的动作，能用只读
+  探针证明就别真执行。可能触发的，先停下来确认。
+- **不外发真实 token**：验证页面/请求只回连自己控制的本地地址，
+  只带假标记（如 `poc-marker`），真实 token/cookie 不出设备、
+  不进截图和日志，证据一律打码。
+- **adb shell ≠ 普通 App**：shell 是 UID 2000，有特殊权限。
+  adb 能触发只能证明入口存在，证明不了普通第三方 App 能利用；
+  结论要写清验证身份，关键发现用普通权限的测试 App 复验。
+- 报告里记录：授权范围、targetSdk、设备 Android 版本、攻击者
+  身份（远程链接 / 本地普通 App / 已登录用户等）和交互前提。
+
 ## When to use / 触发条件
 
 - 审计本地存储、token/密码保存、敏感数据落盘
@@ -24,20 +41,29 @@ Storing things locally isn't the bug — storing *what*, readable by
    `openOrCreateDatabase`、`SQLiteDatabase`、`FileOutputStream` 写
    私有目录的位置；再看 MMKV / DataStore 的 key 名。
    按敏感度分：凭据/token > 个人信息 > 业务数据 > UI 偏好。
-2. **看存法。** 明文还是加密？用了 EncryptedSharedPreferences /
-   Android Keystore 吗？自己写的"加密"是不是硬编码 key 的 AES
+2. **看存法。** 明文还是加密？用了 Android Keystore 吗
+   （EncryptedSharedPreferences 已 deprecated，见到别直接放行，
+   看 key 怎么管）？自己写的"加密"是不是硬编码 key 的 AES
    （联动 hardcoded-secrets，那等于没加密，只是编码）。
    SQLite 有没有 SQLCipher，key 存在哪。
 3. **看谁能读。**
-   - `allowBackup=true`（或没写，默认 true）→ adb backup /
-     云备份能整包带走，这是最常见的放大器
+   - `allowBackup=true`（或没写，默认 true）→ 看云备份与 D2D
+     传输规则能不能带走；targetSdk ≥ 31 非 debuggable 包
+     adb backup 基本不可用，别拿它当证据
    - 文件建在外部存储（`/sdcard/`）→ 任何有存储权限的 App 都能读
-   - `MODE_WORLD_READABLE` 之类老写法 → 直接报
+   - `MODE_WORLD_READABLE` 之类老写法 → 看 minSdk/targetSdk
+     还能不能生效，能生效才报
    - 日志：`Log.d` 打 token/密码，release 包没关 → 其他 App
      虽然读不了日志，但用户分享日志、崩溃上报会带出去
 4. **验证。** 自己设备/模拟器上登录后，直接看
    `shared_prefs/`、数据库文件内容，截图留证（敏感值打码，
    只露字段名和明文形态）。
+
+## Android 版本矩阵 / Version notes
+
+- targetSdk ≥ 31（Android 12+）非 debuggable App 的 `adb backup` 基本不可用，别再写「adb backup 可完整导出」。
+- 区分云备份和设备到设备（D2D）传输：`allowBackup=false` 在部分厂商 D2D 下会被忽略，要看 `dataExtractionRules` 里 cloud-backup 与 device-transfer 两段。
+- EncryptedSharedPreferences 已 deprecated，新代码建议 Keystore + 自行封装或 DataStore 加密方案，别把旧 API 当唯一正解。
 
 ## Pitfalls / 踩坑记录
 
@@ -70,12 +96,19 @@ Storing things locally isn't the bug — storing *what*, readable by
 
 ## Severity guide / 严重程度
 
+定级先写前提：攻击者位置、要不要用户交互、要不要登录、验证身份
+（普通 App / adb shell）。前提越苛刻等级越往下压；没实测的发现
+最高按 Medium 写并标注待验证，Critical 只给已实测、影响明确的。
+
 - **High**：凭据/refresh token 明文 + 可备份提取或外部存储可读
 - **Medium**：个人信息明文落盘；token 明文但仅私有目录
 - **Low**：非敏感业务数据明文；日志含部分敏感信息
 - **Info**：存储方式不规范但数据无害
 
 ## Report template / 报告模板
+
+下面是句式骨架，不是结论：没实测到的写「疑似/待验证」，
+证据栏只填真跑出来的结果，跑不出来的就写卡在哪。
 
 ```markdown
 ## 登录 token 明文存储且可通过备份提取
@@ -86,12 +119,13 @@ Storing things locally isn't the bug — storing *what*, readable by
 
 ### 证据
 登录后查看私有目录，refresh_token 以明文保存（见打码截图）；
-adb backup 可完整导出该文件。
+备份规则未排除该文件（实测云备份/D2D 能带走才这样写，
+没实测就标注待验证）。
 
 ### 影响
 拿到备份文件即可长期冒充用户登录。
 
 ### 修复建议
-token 存 EncryptedSharedPreferences / Keystore；
+token 用 Keystore 加密存储；
 关闭 allowBackup 或在备份规则中排除凭据文件。
 ```

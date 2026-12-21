@@ -13,6 +13,23 @@ FileProvider done right shares one file. Done lazily, it exposes a
 whole directory. Read the paths XML and the grant flags, not just
 the API call.
 
+## 安全门 / Safety gate（先过这一关）
+
+- **授权目标**：只测自己的 App、或赏金/授权测试范围内明确列出的
+  包名与后端。自己设备 ≠ 有权测装在上面的任何 App，更不等于有权
+  打它的线上服务；范围没写清就只做静态分析，不发 PoC。
+- **测试账号、无状态变更**：用专门的测试账号和假数据；PoC 不做
+  转账、删号、改密、发消息、下单这类改状态的动作，能用只读
+  探针证明就别真执行。可能触发的，先停下来确认。
+- **不外发真实 token**：验证页面/请求只回连自己控制的本地地址，
+  只带假标记（如 `poc-marker`），真实 token/cookie 不出设备、
+  不进截图和日志，证据一律打码。
+- **adb shell ≠ 普通 App**：shell 是 UID 2000，有特殊权限。
+  adb 能触发只能证明入口存在，证明不了普通第三方 App 能利用；
+  结论要写清验证身份，关键发现用普通权限的测试 App 复验。
+- 报告里记录：授权范围、targetSdk、设备 Android 版本、攻击者
+  身份（远程链接 / 本地普通 App / 已登录用户等）和交互前提。
+
 ## When to use / 触发条件
 
 - 审计文件分享、附件发送、拍照回传、打开外部文件
@@ -37,16 +54,23 @@ the API call.
 4. **看接收方处理。** App 收到别人分享的 content URI 时，
    读之前查不查类型/大小，写到本地时文件名取自哪。
    这头出问题就是 zip-slip 的表亲：外部文件落到私有目录覆盖东西。
-5. **验证。** 用测试 App 或 adb 尝试通过该 provider 读配置范围
-   外的文件、或读同目录下不该分享的文件（如数据库、shared_prefs），
-   看 provider 拦不拦。只在自己设备/模拟器上验证。
+5. **验证。** 先确认 provider 的 exported / grantUriPermissions /
+   authorities，再用普通权限测试 App 拿真实分享 URI 尝试读
+   同目录其他文件。注意 grant 绑具体 URI，改路径段多半被拒，
+   被拒就如实写，别预设成功。adb 是 shell 身份，不能代替。
+
+## Android 版本矩阵 / Version notes
+
+- 先查三件套：provider `exported=false`、`grantUriPermissions=true`、authorities 是否唯一且不可被抢注。
+- URI grant 针对具体 URI：改路径段得到的是新 URI，官方 AndroidX 实现下通常无 grant 会被拒，不能预设能读同目录文件，必须实测。
+- 写权限和读权限分开定级，能写会被加载的文件才往上抬。
 
 ## Pitfalls / 踩坑记录
 
 - **`path="."` 是最常见的懒。** 开发图省事把整个 files 目录
-  都圈进去，想着"反正 URI 是我生成的"。但 URI 一旦发出去，
-  接收方改一下路径段就可能摸到同目录其他文件——前提是 provider
-  实现不校验，实测为准。
+  都圈进去。范围宽是风险面，但官方实现下 grant 绑具体 URI，
+  改路径段通常被拒；真能读到同目录文件要实测证明，
+  读不到就按配置过宽降级，别把推测写成已泄露。
 - **授权给了 A，A 能转发给 B。** Intent 带着 grant flag 被转发，
   授权跟着走。分享链路越长，实际能读的人越多。
 - **写权限顺手一起给了。** 复制粘贴的分享代码常带
@@ -76,12 +100,19 @@ the API call.
 
 ## Severity guide / 严重程度
 
+定级先写前提：攻击者位置、要不要用户交互、要不要登录、验证身份
+（普通 App / adb shell）。前提越苛刻等级越往下压；没实测的发现
+最高按 Medium 写并标注待验证，Critical 只给已实测、影响明确的。
+
 - **Critical**：可读/写任意私有文件（含数据库、token、so/dex）
 - **High**：可读同目录敏感文件，或可写会被加载/执行的文件
 - **Medium**：范围偏宽但敏感文件不在圈内，或需用户主动分享触发
 - **Low**：配置不规范但实测无实际泄露
 
 ## Report template / 报告模板
+
+下面是句式骨架，不是结论：没实测到的写「疑似/待验证」，
+证据栏只填真跑出来的结果，跑不出来的就写卡在哪。
 
 ```markdown
 ## FileProvider 配置过宽，可读取 [敏感文件]
@@ -91,8 +122,8 @@ the API call.
 - **Code**: `ShareUtil.java:44` 生成 URI 并带读授权发出
 
 ### 证据
-拿到分享 URI 后修改路径段，成功读出同目录下 databases/app.db
-（见截图），provider 未拦截。
+拿到分享 URI 后修改路径段，实测读出同目录下 databases/app.db
+（见截图）才这样写；若被 provider 拒绝，改报配置过宽并降级。
 
 ### 影响
 任何收到分享链接的 App 可读取 App 私有目录内其他文件。
