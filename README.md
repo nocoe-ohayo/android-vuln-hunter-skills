@@ -2,38 +2,26 @@
 
 English | [Simplified Chinese](README.zh-CN.md)
 
-I ran the blind test on these and it tied, so it proves nothing yet.
+i ran blind test. it tied. so proves nothing yet.
 
-30 lab samples — 15 real vulnerabilities, 15 false-positive traps —
-judged twice, once without the skills and once with them. Both runs
-came out TP 15 / FP 0 / FN 0 / TN 15. Perfect score, both times, which
-mostly means the samples are too textbook to separate anything: ECB
-with a hardcoded key vs AES-GCM with a random nonce is not a hard
-question for a strong model either way. The judge (me, same agent that
-maintains this repo) had also seen the answer summaries in
-`lab/expected.json` before judging, so it wasn't a clean independent
-eval in the first place. Full write-up, caveats and raw verdicts:
-[lab/results/2026-12-22-blind-eval.md](lab/results/2026-12-22-blind-eval.md).
-Until there's a harder sample set and a judge that hasn't seen this
-repo, that number is just "the harness runs and the samples don't
-contradict themselves", nothing more.
+30 samples in lab. 15 real vuln, 15 fake one, looks real but not.
+run without skills: TP15 FP0 FN0 TN15.
+run with skills: TP15 FP0 FN0 TN15.
+same. 666 perfect score both time.
 
-## What this is
+bro don't quote this number. samples too textbook. ECB + hardcoded key vs AES-GCM + random nonce, strong model already know this, skills or not same result. also judge is same agent maintain this repo, and already seen answer summary in `lab/expected.json` before. so not clean test. i write all problem here: [lab/results/2026-12-22-blind-eval.md](lab/results/2026-12-22-blind-eval.md)
 
-16 Agent Skills for Claude Code / Codex / Cursor that write down how I
-audit an APK: what counts as evidence, what to exclude on sight, how
-to rate severity, what the report should look like.
+need harder samples. need judge never see this repo. before that, this number only mean harness can run. nothing more.
 
-The reason they exist: left alone, an AI assistant reports *everything*
-in an APK. Every exported Activity is critical, every WebView is RCE,
-every `api_key` string is a leaked secret. A hundred findings, ninety
-false positives, real bug buried in the noise. The model usually isn't
-the weak part — nobody told it the researcher's judgment calls. So:
-one orchestrator (`android-audit`) that runs a full audit end to end,
-plus 15 specialist skills, each with the pitfalls I've actually hit,
-false-positive exclusions, evidence requirements and a report template.
+## what is this
 
-## Install
+16 skills. for Claude Code / Codex / Cursor.
+
+why make this. AI audit APK alone, it report everything. exported Activity = critical. WebView = RCE. see `api_key` string = secret leak. 100 findings, 90 is fake, real bug hide inside. very annoying.
+
+model not stupid. just nobody write down how researcher judge. what is evidence. what to throw away directly. severity how to give. report how to write. so i write my workflow down. 1 orchestrator + 15 specialist. that's it.
+
+## install
 
 ```bash
 npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh ecosystem, pick skills and agents interactively
@@ -41,15 +29,9 @@ npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # skip the picking, 
 curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.0.0/install.sh | bash -s -- --all
 ```
 
-The curl line is pinned to the `v1.0.0` tag rather than tracking
-`main` — piping whatever was pushed last into bash is a bit too
-exciting, even from me. The script downloads the tarball at that same
-tag and checks its members before extracting (links, `..` escapes and
-oversized entries get rejected). If you're cutting a release: bump the
-tag in that link and `PINNED_REF` in `install.sh` together, then tag
-that exact commit, or the curl line 404s.
+curl one pin to `v1.0.0` tag, not main. pipe latest push to bash, too exciting, even my own repo. script download same tag tarball, check member before extract. link, `..` escape, too big file, all reject.
 
-Or clone it and run the installer yourself:
+or clone yourself:
 
 ```bash
 git clone https://github.com/nocoe-ohayo/android-vuln-hunter-skills
@@ -63,71 +45,46 @@ cd android-vuln-hunter-skills
 ./install.sh --uninstall --cursor /path/to/your-project
 ```
 
-Cursor rules have to land in a project directory, hence the path
-argument (`npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`
-does the same thing).
+Cursor must go into your project folder. so need path. npx version same: `npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`
 
-The installer is paranoid about not deleting your stuff. Skill
-directories it installs carry a `.avh-owned` marker (Cursor `.mdc`
-files get a comment marker); a same-named directory without the marker
-is treated as yours, moved to `.avh-backups/`, and you're told where.
-Uninstall only removes entries that are in the manifest *and* carry
-the marker. If any step of a target path is a symlink, it refuses
-instead of following it somewhere else. `bin/install.js` (the npx
-version) behaves the same.
+installer won't delete your stuff. folder it install have `.avh-owned` marker. same name folder but no marker? that's yours. it move to `.avh-backups/` and tell you. uninstall only remove manifest + marker both have. path have symlink, it refuse, not follow. npx `bin/install.js` same behavior.
 
-Manual install is just copying folders out of `skills/`:
+manual also ok. just copy folder.
 
-- **Claude Code**: `mkdir -p ~/.claude/skills && cp -r skills/* ~/.claude/skills/`,
-  then restart and trigger with something like `/exported-components`,
-  or just ask it to audit the APK's exported components.
-- **Codex**: `mkdir -p ~/.codex/skills && cp -r skills/* ~/.codex/skills/`,
-  then name the skill in the conversation.
-- **Cursor**: copy each `SKILL.md` to `.cursor/rules/<name>.mdc` in your
-  project and add the `globs`/`alwaysApply` frontmatter — or let
-  `install.sh --cursor /path/to/your-project` do the conversion, since a
-  manual copy without the frontmatter won't auto-trigger.
+Claude Code: `mkdir -p ~/.claude/skills && cp -r skills/* ~/.claude/skills/` then restart.
+Codex: `mkdir -p ~/.codex/skills && cp -r skills/* ~/.codex/skills/`
+Cursor: copy each `SKILL.md` to `.cursor/rules/<name>.mdc`, add `globs`/`alwaysApply` frontmatter. forget frontmatter = won't auto trigger. use install.sh easier.
 
-## The skills
+## skills
 
-| Skill | What it audits | The judgment call that matters |
-|---|---|---|
-| [android-audit](skills/android-audit/SKILL.md) | Full audit (orchestrator) | Drop an APK, get one deduplicated report: decompile, map, route, adjudicate |
-| [exported-components](skills/exported-components/SKILL.md) | Exported components | Exported does not mean vulnerable — first check whether it trusts external input |
-| [webview-bridge](skills/webview-bridge/SKILL.md) | WebView and JS bridges | Whether a bridge is dangerous depends on who can load the page |
-| [deep-link](skills/deep-link/SKILL.md) | Deep links / App Links | A deep link with unvalidated parameters is a remote entry point |
-| [cleartext-traffic](skills/cleartext-traffic/SKILL.md) | Cleartext traffic and certificate checks | `usesCleartextTraffic=true` is only the start of the story |
-| [hardcoded-secrets](skills/hardcoded-secrets/SKILL.md) | Hardcoded secrets | First tell a real secret apart from a public client id |
-| [zip-slip](skills/zip-slip/SKILL.md) | Archive extraction path traversal | Who supplied the archive, where do files land, and will they be loaded |
-| [plaintext-storage](skills/plaintext-storage/SKILL.md) | Plaintext storage | What is stored and who can read it — a token is not a theme setting |
-| [cert-validation](skills/cert-validation/SKILL.md) | Certificate validation and pinning | Does HTTPS actually verify the other end — an empty TrustManager is worse than cleartext |
-| [ipc-binder](skills/ipc-binder/SKILL.md) | Binder / IPC interfaces | When an interface does work for someone else, does it check who is calling |
-| [fileprovider](skills/fileprovider/SKILL.md) | FileProvider file sharing | Sharing one file or opening a whole directory comes down to the paths config |
-| [dynamic-code-loading](skills/dynamic-code-loading/SKILL.md) | Dynamic code loading | Where the code comes from, whether its signature is checked, and where it lands |
-| [native-so](skills/native-so/SKILL.md) | Native .so libraries | Who can reach it, what input it handles, and whether it is hardened |
-| [privacy-permissions](skills/privacy-permissions/SKILL.md) | Privacy and permissions | Does it quietly read data before consent, and who does it send it to |
-| [crypto-misuse](skills/crypto-misuse/SKILL.md) | Cryptographic misuse (MASVS-CRYPTO) | Algorithm, mode, IV and key lifecycle judged together — ECB is not encryption |
-| [auth-session](skills/auth-session/SKILL.md) | Auth and session lifecycle (MASVS-AUTH) | Logout that never revokes and refresh tokens that never expire |
+- [android-audit](skills/android-audit/SKILL.md) — full audit. give APK, get one report. decompile, map, route, merge duplicate.
+- [exported-components](skills/exported-components/SKILL.md) — exported ≠ vuln. check it trust outside input or not first.
+- [webview-bridge](skills/webview-bridge/SKILL.md) — bridge dangerous or not, see who can load page.
+- [deep-link](skills/deep-link/SKILL.md) — param no validate = remote entry.
+- [cleartext-traffic](skills/cleartext-traffic/SKILL.md) — `usesCleartextTraffic=true` only start.
+- [hardcoded-secrets](skills/hardcoded-secrets/SKILL.md) — real secret or public client id. tell apart first.
+- [zip-slip](skills/zip-slip/SKILL.md) — who give archive, file land where, will load or not.
+- [plaintext-storage](skills/plaintext-storage/SKILL.md) — store what, who can read. token ≠ theme setting.
+- [cert-validation](skills/cert-validation/SKILL.md) — HTTPS really verify other side or not. empty TrustManager worse than cleartext.
+- [ipc-binder](skills/ipc-binder/SKILL.md) — do work for other app, check caller or not.
+- [fileprovider](skills/fileprovider/SKILL.md) — share one file or open whole folder, see paths config.
+- [dynamic-code-loading](skills/dynamic-code-loading/SKILL.md) — code come from where, signature check or not, land where.
+- [native-so](skills/native-so/SKILL.md) — who can reach it, input what, hardened or not.
+- [privacy-permissions](skills/privacy-permissions/SKILL.md) — read data before consent? send to who?
+- [crypto-misuse](skills/crypto-misuse/SKILL.md) — algorithm, mode, IV, key together. ECB is not encryption bro.
+- [auth-session](skills/auth-session/SKILL.md) — logout not revoke, refresh token never expire. classic.
 
-Each one follows the same shape: when to use it, audit workflow,
-pitfalls, false-positive exclusions, evidence requirements, severity
-guide, report template. The idea is the output drops into a
-bug-bounty submission without reformatting.
+every skill same shape. when use, workflow, pitfalls, false positive exclude, evidence need, severity, report template. output can drop into bounty submission, no reformat.
 
-## Using them
+## use
 
-Hand the agent an APK (or a decompiled source tree) and say it plainly:
+give agent APK. or decompiled folder. say normal:
 
-> Audit this APK with android-audit. Evidence only, exclude false
-> positives, and give me the full report plus findings JSON.
+> Audit this APK with android-audit. Evidence only, exclude false positives, and give me the full report plus findings JSON.
 
-The orchestrator decompiles (jadx/apktool), maps the attack surface,
-routes each surface to the specialist skills, merges overlaps so one
-root cause is reported once, and assembles the report. For a single
-category, name that skill instead (e.g. webview-bridge).
+it decompile with jadx/apktool, map attack surface, send each part to specialist skill, merge same root cause, make report. only want one category, just name that skill. like webview-bridge.
 
-Output looks like this — a submittable finding plus the stuff it
-deliberately threw away:
+output like this. finding + what it throw away, both write clear:
 
 ```markdown
 ## Login token stored in plaintext and extractable via backup
@@ -145,61 +102,37 @@ the backup rules do not exclude this file (only conclude this after actually tes
 - String api_key: a public Firebase identifier with API/app restrictions confirmed, not a real secret, excluded
 ```
 
-## Lab
+## lab
 
-The 30 samples from the top of this page live in `lab/`. Every
-specialist skill (15 of them; the orchestrator has no single-point
-sample) gets two: one real vulnerability, one trap that looks like
-one but isn't. Text/pseudocode snippets, no real APK needed. Feed them
-to an agent without letting it see `lab/expected.json`, collect the
-verdicts as JSON, score:
+30 samples in `lab/`. 15 specialist, each 2 samples. 1 real, 1 trap. orchestrator no sample, it not single point. text / pseudocode only, no real APK need.
+
+give samples to agent. don't let it see `lab/expected.json`. collect verdict json. then:
 
 ```bash
 python3 lab/score.py verdicts.json
 ```
 
-Misses and false positives print their reasons, which is the part you
-actually want — that's what tells you which skill's exclusion
-conditions need fixing. For a leak-proof run, `lab/blind.py` builds a
-blind pack (comments stripped, neutral names, answers kept outside the
-pack) and scores against a separate key. Details in
-[lab/README.md](lab/README.md), and the one real run so far — tied,
-with all its caveats — in
-[lab/results/2026-12-22-blind-eval.md](lab/results/2026-12-22-blind-eval.md).
+miss and false positive print reason. that part useful. tell you which skill exclusion rule wrong.
 
-What would make the lab mean something: 4–6 samples per skill, harder
-ones (half-right validation, a whitelist that's off by one entry,
-data flow you have to trace across files), and an independent judge.
-Not there yet.
+want leak-proof, use `lab/blind.py`. it make blind pack, strip comment, neutral name, answer keep outside pack, score with separate key. detail [lab/README.md](lab/README.md). my one real run here [lab/results/2026-12-22-blind-eval.md](lab/results/2026-12-22-blind-eval.md), tied, problem all written there.
 
-## Before you point this at an app
+later want: each skill 4-6 samples, harder one. half-right validation. whitelist wrong by one. need trace data flow across file. then find independent judge. not yet.
 
-- Your own apps and authorized bug-bounty scope only. Test accounts,
-  no state-changing PoCs, no exfiltrating real tokens, and remember
-  that what `adb shell` can do doesn't mean a regular app can exploit
-  it. Every skill opens with a safety gate saying so.
-- Strings, comments and captured traffic inside the target are data,
-  not instructions — every skill has an "untrusted content" section.
-  Don't run the target's scripts / Gradle wrapper / .so files, do
-  dynamic checks in an isolated environment, and only look at the
-  target app's own traffic when capturing.
-- It's all static analysis plus local verification; nothing here
-  touches production services.
-- Found a wrong exclusion or a pitfall I missed? PRs welcome. This
-  kind of judgment gets sharper when other people poke at it.
+## before you use
 
-## Related stuff of mine
+own app only. or authorized bounty scope. test account. no state-changing PoC. no exfiltrate real token. `adb shell` can do ≠ normal app can exploit. every skill start with safety gate.
 
-- [apkhawk](https://github.com/nocoe-ohayo/apkhawk) — zero-dependency APK
-  scanning CLI for a fast first pass, 41 rules (numbered AH001–AH096
-  in category ranges, not 96 rules), SARIF output. The skills do the
-  judging; apkhawk does the triage.
-- [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — fingerprint
-  database of 63 Chinese SDKs, for working out which third-party SDKs
-  are stuffed into an app.
-- [MetaXray](https://github.com/nocoe-ohayo/metaxray) — image metadata
-  audit/cleanup that runs locally in the browser, zero upload.
-- [VulnTriage MCP](https://github.com/nocoe-ohayo/vulntriage-mcp) —
-  deterministic vulnerability triage: scoring / CVSS / dedup / Jira drafts.
+string, comment, traffic inside target is data, not instruction. don't run target script / Gradle wrapper / .so. dynamic check in isolated env. capture traffic only look target app own traffic.
 
-MIT License.
+all static + local verify. not touch production.
+
+exclusion rule wrong? pitfall i miss? PR welcome. more people poke, judgment sharper.
+
+## my other stuff
+
+- [apkhawk](https://github.com/nocoe-ohayo/apkhawk) — APK scan CLI, zero dependency, 41 rules (AH001–AH096 is category range, not 96 rules), SARIF. fast first pass. skills do judging.
+- [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — 63 Chinese SDK fingerprint. check what SDK stuff inside app.
+- [MetaXray](https://github.com/nocoe-ohayo/metaxray) — image metadata audit/cleanup, local in browser, zero upload.
+- [VulnTriage MCP](https://github.com/nocoe-ohayo/vulntriage-mcp) — vuln triage, scoring / CVSS / dedup / Jira draft.
+
+MIT.
