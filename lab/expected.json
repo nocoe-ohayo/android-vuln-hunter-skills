@@ -49,6 +49,18 @@
       "why": "弱档生物识别没带 CryptoObject, 但门后只是显示打码余额尾号; 转账另走服务端 OTP + 交易密码, 门弱不等于有后果。"
     },
     {
+      "skill": "broadcast-spoofing",
+      "file": "lab/broadcast-spoofing/sample-a.java",
+      "verdict": "vuln",
+      "why": "支付结果广播隐式发送全机可仿冒, receiver 导出无 permission, extras 里 pay_result=success 就直接标记已支付并发货, 不回服务端核对, 任意 App 都能伪造支付成功。"
+    },
+    {
+      "skill": "broadcast-spoofing",
+      "file": "lab/broadcast-spoofing/sample-b.java",
+      "verdict": "clean",
+      "why": "广播 setPackage 限定自家子 App 并带 signature 级 receiverPermission, extras 只带账号尾号无 token, receiver 收到只刷新界面且登录态回服务端校验, 是私聊不是喊话。"
+    },
+    {
       "skill": "cert-validation",
       "file": "lab/cert-validation/sample-a.java",
       "verdict": "clean",
@@ -197,6 +209,18 @@
       "file": "lab/hardcoded-secrets/sample-b.java",
       "verdict": "clean",
       "why": "Firebase apiKey、publishable key 这类是公开标识, 设计上就随包分发, 不是密钥。"
+    },
+    {
+      "skill": "insecure-logging",
+      "file": "lab/insecure-logging/sample-a.java",
+      "verdict": "clean",
+      "why": "BODY 级网络日志只在 DEBUG 开、release 为 NONE, Authorization/Cookie 还强制脱敏, ProGuard strip 了 Log 调用, 崩溃上报只带匿名 id, release 包不输出敏感字段。"
+    },
+    {
+      "skill": "insecure-logging",
+      "file": "lab/insecure-logging/sample-b.java",
+      "verdict": "vuln",
+      "why": "release 包 HttpLoggingInterceptor BODY 级常开无守卫, Authorization 明文进 logcat 还同步进崩溃报告上传第三方, 登录日志直接打手机号+验证码+token, 能看后台的人可复用凭据。"
     },
     {
       "skill": "intent-redirection",
