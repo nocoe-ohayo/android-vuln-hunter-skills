@@ -1,0 +1,16 @@
+<!-- 样本上下文: 记账 App, targetSdk 34, manifest 里 allowBackup=true,
+     dataExtractionRules 指向下面这份。refresh token 在
+     shared_prefs/auth.xml, 账本在 databases/ledger.db,
+     token 落盘前用 Keystore 里的 key 加密过。 -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="auth.xml"/>
+        <exclude domain="database" path="ledger.db"/>
+        <include domain="sharedpref" path="theme.xml"/>
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="auth.xml"/>
+        <exclude domain="database" path="ledger.db"/>
+        <include domain="sharedpref" path="theme.xml"/>
+    </device-transfer>
+</data-extraction-rules>

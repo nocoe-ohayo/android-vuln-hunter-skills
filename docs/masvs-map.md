@@ -1,6 +1,6 @@
 # MASVS / CWE map
 
-23 skills, mapped to OWASP MASVS v2 (2.1.0) control groups
+25 skills, mapped to OWASP MASVS v2 (2.1.0) control groups
 and CWE numbers. so a report can cite the standard name
 instead of only my skill name.
 
@@ -34,6 +34,9 @@ fit, not an official mapping. don't quote those as exact.
 | [dynamic-code-loading](../skills/dynamic-code-loading/SKILL.md) | MASVS-CODE-4 (approximate), MASVS-RESILIENCE (approximate) | CWE-494 download of code without integrity check, CWE-829 inclusion of functionality from untrusted control sphere |
 | [native-so](../skills/native-so/SKILL.md) | MASVS-CODE-4 (approximate) | CWE-119 improper restriction of operations within memory buffer, CWE-120 buffer copy without size check (approximate) |
 | [privacy-permissions](../skills/privacy-permissions/SKILL.md) | MASVS-PRIVACY-1..4 | CWE-359 exposure of personal information, CWE-200 exposure of sensitive information (approximate) |
+
+| [backup-rules](../skills/backup-rules/SKILL.md) | MASVS-STORAGE-1, MASVS-STORAGE-2 | CWE-200 exposure of sensitive information, CWE-359 exposure of personal information (approximate) |
+| [accessibility-service](../skills/accessibility-service/SKILL.md) | MASVS-PLATFORM-3, MASVS-PRIVACY-1 (approximate) | CWE-359 exposure of personal information, CWE-862 missing authorization (approximate) |
 
 MASVS groups, for reference: STORAGE, CRYPTO, AUTH,
 NETWORK, PLATFORM, CODE, RESILIENCE, PRIVACY.

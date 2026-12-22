@@ -1,6 +1,18 @@
 {
   "samples": [
     {
+      "skill": "accessibility-service",
+      "file": "lab/accessibility-service/sample-a.java",
+      "verdict": "vuln",
+      "why": "加速 App 用误导话术让用户开无障碍, packageNames 不限、订阅文本变化全屏收节点文本, 6 位数字连包名上传, 还自动点权限弹窗的允许, 是读屏+代点的后门。"
+    },
+    {
+      "skill": "accessibility-service",
+      "file": "lab/accessibility-service/sample-b.java",
+      "verdict": "clean",
+      "why": "视障朗读工具 packageNames 只限自家包、只订阅焦点事件、本地 TTS 不上传、跳过密码框、不代点, 引导页也写清了范围, 能力与功能对得上。"
+    },
+    {
       "skill": "auth-session",
       "file": "lab/auth-session/sample-a.java",
       "verdict": "clean",
@@ -11,6 +23,18 @@
       "file": "lab/auth-session/sample-b.java",
       "verdict": "vuln",
       "why": "登出只改本地 flag, 180 天 refresh token 还留在本地且服务端未吊销, 冷启动自动登录或提取旧 token 都能继续冒充。"
+    },
+    {
+      "skill": "backup-rules",
+      "file": "lab/backup-rules/sample-a.xml",
+      "verdict": "vuln",
+      "why": "云备份段明文 include 了 auth.xml 和 wallet.db, device-transfer 段还没写等于默认全带走, 恢复到新设备就是现成登录态加账户流水。"
+    },
+    {
+      "skill": "backup-rules",
+      "file": "lab/backup-rules/sample-b.xml",
+      "verdict": "clean",
+      "why": "allowBackup=true 看着吓人, 但 cloud 和 device-transfer 两段都排除了 auth.xml 与账本库、只备主题设置, token 还经 Keystore 加密, 恢复过去也解不开。"
     },
     {
       "skill": "biometric-auth",

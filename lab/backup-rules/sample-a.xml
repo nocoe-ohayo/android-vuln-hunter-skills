@@ -1,0 +1,11 @@
+<!-- 样本上下文: 银行 App, targetSdk 34, manifest 里 allowBackup=true,
+     dataExtractionRules 指向下面这份。登录态在 shared_prefs/auth.xml,
+     账户流水在 databases/wallet.db, 都是明文。 -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="auth.xml"/>
+        <include domain="database" path="wallet.db"/>
+        <include domain="sharedpref" path="settings.xml"/>
+    </cloud-backup>
+    <!-- device-transfer 段没写 -->
+</data-extraction-rules>
