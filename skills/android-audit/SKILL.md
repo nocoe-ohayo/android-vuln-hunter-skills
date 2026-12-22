@@ -6,13 +6,13 @@ description: Orchestrate a full Android APK security audit end to end — decomp
 # Android Audit (orchestrator) / 全量审计编排
 
 这是元 Skill：它自己不查某一类漏洞，它负责把「丢进来一个 APK」
-变成「一份能交的完整报告」。其余 38 个 Skill 是专科医生，
+变成「一份能交的完整报告」。其余 40 个 Skill 是专科医生，
 这个是分诊台 + 主治：先画攻击面，再决定谁上，最后把所有
 发现去重、裁决、汇总成一条口径。
 
 The orchestrator. It audits no single category itself: it turns
 "here is an APK" into one deduplicated, submittable report by
-mapping the attack surface, routing each surface to the 38
+mapping the attack surface, routing each surface to the 40
 specialist skills, and adjudicating overlaps.
 
 ## 安全门 / Safety gate（先过这一关）
@@ -165,6 +165,8 @@ unzip -l app.apk | head -100
 | AbstractAccountAuthenticator、AccountManager、getAuthToken、authenticator.xml、同步适配器 | account-manager |
 | BIND_DEVICE_ADMIN、DevicePolicyManager、device_admin xml、托管配置 provisioning | device-admin |
 | AndroidKeyStore、KeyGenParameterSpec、setUserAuthenticationRequired、attestation | keystore |
+| READ_SMS/RECEIVE_SMS、SmsRetriever、验证码自动填、默认短信角色 | sms-otp |
+| REQUEST_INSTALL_PACKAGES、PackageInstaller、自更新下载 APK | package-installer |
 
 顺序建议：先入口类（exported / deep-link / webview / ipc /
 fileprovider / content-provider / pending-intent / intent-redirection /
@@ -222,6 +224,8 @@ dynamic / zip）。入口先行是因为链的起点决定后面发现的
 | 认证器不验调用方就给 token、userdata 存密码 | account-manager | auth-session（token 生命周期）、ipc-binder（Binder 调用方校验）、plaintext-storage（凭据落盘） |
 | 骗激活拿 wipe、导出入口触发锁屏/擦除、阻断卸载 | device-admin | exported-components（触发入口）、privacy-permissions（欺骗索权） |
 | key 未绑认证可静默用、attestation 只在客户端验 | keystore | crypto-misuse（算法参数）、biometric-auth（指纹门）、plaintext-storage（明文副本） |
+| 全量读短信上传、吞/删验证码短信 | sms-otp | notification-listener（通知读码）、privacy-permissions（采集口径） |
+| 下载 APK 不验签就装、导出入口借手装机 | package-installer | cleartext-traffic/cert-validation（下载通道）、dynamic-code-loading（进程内加载） |
 
 链式发现（A 入口 → B sink）合并成一条，标题写后果、证据写
 全链；两个可独立修复的根因才拆两条。严重程度按整条链的
@@ -291,7 +295,7 @@ Codex 时它就在 SKILL.md 旁边；Cursor 版只有一条 .mdc、没这个
 文件，那就用文末内嵌的骨架，别去仓库里找）。逐条发现按主报
 Skill 的报告模板写。汇总前过一遍完整性门：
 
-- 覆盖矩阵：38 个专科逐个标 已查 / 不适用（理由）/ 未查
+- 覆盖矩阵：40 个专科逐个标 已查 / 不适用（理由）/ 未查
   （理由，如加固壳、缺 split），不许空白
 - 每条发现：证据齐（专科 Skill 的 Evidence requirements）、
   前提写清（攻击者位置/交互/登录/验证身份）、没实测的标
@@ -407,7 +411,7 @@ Java.perform(function () {
 1. 目标证据：包名、版本、targetSdk、签名、APK 哈希、完整性
    （split/加固情况）
 2. 攻击面清单：组件/入口/数据面/配置面，带判定依据
-3. 覆盖矩阵：38 个专科的查/不适用/未查状态与理由
+3. 覆盖矩阵：40 个专科的查/不适用/未查状态与理由
 4. 每条发现满足主报 Skill 的证据要求；链式发现证据覆盖全链
 5. 已排除项清单及每条的排除理由
 

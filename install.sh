@@ -14,7 +14,7 @@
 #   光凭 manifest 里写了名字不足以删东西——那玩意儿谁都能伪造。
 set -euo pipefail
 
-KNOWN_SKILLS="accessibility-service account-manager android-audit auth-session autofill-service backup-rules biometric-auth broadcast-spoofing cert-validation cleartext-traffic clipboard-data content-provider crypto-misuse deep-link device-admin dynamic-code-loading exported-components fileprovider flag-secure foreground-service hardcoded-secrets ime-keyboard insecure-logging intent-redirection ipc-binder keystore local-server media-projection native-so notification-listener pending-intent plaintext-storage play-integrity privacy-permissions tapjacking-overlay task-hijacking vpn-service webview-bridge zip-slip"
+KNOWN_SKILLS="accessibility-service account-manager android-audit auth-session autofill-service backup-rules biometric-auth broadcast-spoofing cert-validation cleartext-traffic clipboard-data content-provider crypto-misuse deep-link device-admin dynamic-code-loading exported-components fileprovider flag-secure foreground-service hardcoded-secrets ime-keyboard insecure-logging intent-redirection ipc-binder keystore local-server media-projection native-so notification-listener package-installer pending-intent plaintext-storage play-integrity privacy-permissions sms-otp tapjacking-overlay task-hijacking vpn-service webview-bridge zip-slip"
 MANIFEST=".android-vuln-hunter-skills.manifest"
 MARKER=".avh-owned"
 OWNER_ID="android-vuln-hunter-skills"
@@ -28,10 +28,10 @@ CALLER_PWD="$PWD"  # 先记下调用者在哪，cd 之后 OLDPWD 不可靠。别
 # 可以提前定好：README 的 curl 链接和这里写同一个 tag，发版时
 # 给那个 commit 打上同名 tag 推上去，两边就严丝合缝。
 # 想再加一层校验的，设 AVH_TARBALL_SHA256=<哈希> 会在解压前比对。
-PINNED_REF="v1.13.0"
+PINNED_REF="v1.14.0"
 
 # 身边 skills/ 的内容指纹。只查 frontmatter 的 name: 行太弱了，
-# 谁都能照着抄 39 行假的出来，curl 版在别人项目目录里一跑就把
+# 谁都能照着抄 41 行假的出来，curl 版在别人项目目录里一跑就把
 # 假 skill 装进 ~/.claude 还报成功。所以逐文件对 SHA-256。
 # 代价：改了任何 SKILL.md 都得更新这里，不然本地跑会当成
 # 「不是我们的」跑去下载。tests 里有一条专门查这个，忘了更新
@@ -39,7 +39,7 @@ PINNED_REF="v1.13.0"
 SKILL_HASHES="
 skills/accessibility-service/SKILL.md 4bccf86bbde6839e0687b6e55dc1fed87e0f87250b357d8f47ae4237610b3ee7
 skills/account-manager/SKILL.md 7d4e3f3cd0fcc21da0f39414ce93da6bebaa9874f69d2ab837923b4c19c28291
-skills/android-audit/SKILL.md d9c3ec2fde8ba3c9171490bddbf7a2a9c14a8e6a03c0581962f3cc63f4b88328
+skills/android-audit/SKILL.md 84d761e048eeb0a61bf31cb3911435e9c79c49742d5c0a77e510186d7813ec23
 skills/android-audit/templates/report.md ad4e2249172b0374c7626d277305f795e1f835d04a37c037f274214a83c4bec9
 skills/auth-session/SKILL.md 4cb218ea694ec4773a03e4eb8a1a2aeeecf5bc3c5ad9657f691ee8a366e83dd0
 skills/autofill-service/SKILL.md d9ab7c0087eb58e352d9ca7b71358a114e4fe3f4bfd13982bf9c1f55bd3914d1
@@ -68,10 +68,12 @@ skills/local-server/SKILL.md b783221665dc4f8424e973d32cf24691f6cb87eafde9cdf3433
 skills/media-projection/SKILL.md dfe821882c53de8b7b8a8dcd276ac797cdca82915dab6f164a14842656b0d6c8
 skills/native-so/SKILL.md 83043098fbb0659ce7e73e6d5f837dfbeb8d054234901e60b5922100f7427ace
 skills/notification-listener/SKILL.md 8984f16216ad7c4b5cf76d1d16a66da0d6f2e2b063657e7e6e9663b3cd571f7e
+skills/package-installer/SKILL.md 72cf4ad3c9c6408c26cd6d3e2069f69962a9325eaf4fc7479829688653c1b78c
 skills/pending-intent/SKILL.md 64c32eee362533038b626cd79965476034312954ef2fbc9f439540f870fa4be8
 skills/plaintext-storage/SKILL.md b66cbb5863e6495dbbc85819208d294c5656273d090910d3a797f2fb5847fb1b
 skills/play-integrity/SKILL.md f654947dd01cdd53feec3ce9809ecc4e19f29a0450e849dfbef7e7d0878dcd9a
 skills/privacy-permissions/SKILL.md afd9626ac3c59a49e4219ec70ab9d26c516cb5a495d6639c4861d36792a745d6
+skills/sms-otp/SKILL.md 1c720826eddc0b8324f85f9516b21f719742b4b65f1ab4eae577cd72041b9e06
 skills/tapjacking-overlay/SKILL.md 150c4cffe530c4b54fa793dc9b0710d0284748c5ecf3da00ea6c79ef00b6dd47
 skills/task-hijacking/SKILL.md dd6349494803902ee855cc1b92c00e0c6147b1b34459f3dda5a2a127363ead32
 skills/vpn-service/SKILL.md d34dbbc2f9372753a74500818e8905ebb0d71cb8ffa759a875f8ab08bacd84c2
@@ -96,7 +98,7 @@ usage() {
   echo "      ./install.sh --dry-run --all"
   echo "  --all 只装 Claude Code + Codex；Cursor 请显式 --cursor /path/to/project"
   echo "  --uninstall 不带目标时卸 Claude Code + Codex；--dry-run 只打印不落盘，可和 --uninstall 组合"
-  echo "  --list 列出 39 个 skill；--only a,b 只装这几个；--agents claude,codex 等于 --claude --codex"
+  echo "  --list 列出 41 个 skill；--only a,b 只装这几个；--agents claude,codex 等于 --claude --codex"
 }
 
 add_target() {
@@ -135,7 +137,7 @@ while [ $_i -lt ${#_args[@]} ]; do
       add_target cursor "$_arg" ;;
     --list)
       for n in $KNOWN_SKILLS; do echo "$n"; done; exit 0 ;;
-    --version|-v) echo "1.13.0"; exit 0 ;;
+    --version|-v) echo "1.14.0"; exit 0 ;;
     --only|--only=*)
       case "${_args[$_i]}" in --only=*) _v="${_args[$_i]#--only=}" ;;
         *) _i=$((_i + 1)); _v="${_args[$_i]:-}" ;; esac
@@ -187,10 +189,10 @@ if [ "$_has_explicit_cursor" -eq 1 ]; then
   done
   TARGET_KIND=("${_kinds[@]}"); TARGET_ARG=("${_args2[@]}")
 fi
-# --only 把 39 个全选了（不管顺序）就是全量。以前只认和名单
-# 一字不差的顺序，反着列全 39 个去卸载，旧版残留会被当成
+# --only 把 41 个全选了（不管顺序）就是全量。以前只认和名单
+# 一字不差的顺序，反着列全 41 个去卸载，旧版残留会被当成
 # 「没选中的」留下来，manifest 也清不干净。
-if [ -n "$SELECTED" ] && [ "$(echo $SELECTED | wc -w)" -eq 39 ]; then
+if [ -n "$SELECTED" ] && [ "$(echo $SELECTED | wc -w)" -eq 41 ]; then
   SELECTED="$KNOWN_SKILLS"
 fi
 if [ ${#TARGET_KIND[@]} -eq 0 ]; then
@@ -674,7 +676,7 @@ install_home() {  # $1=工具名 $2=dest
 # Cursor 的 globs 是逗号分隔的裸字符串，不是 YAML 数组——写成
 # ["**/*.java"] 那种它不认，规则永远不自动触发，还不报错。
 # 每个 skill 触发的文件也不一样：native-so 该盯 .cpp/.h，
-# ipc-binder 该盯 .aidl，39 条全挂同一串 xml/java 只会一开文件
+# ipc-binder 该盯 .aidl，41 条全挂同一串 xml/java 只会一开文件
 # 全涌进来。apk 是二进制，挂了也白挂，不挂。
 cursor_globs() {
   case "$1" in
@@ -717,6 +719,8 @@ cursor_globs() {
     account-manager) echo '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.smali' ;;
     device-admin) echo '**/AndroidManifest.xml, **/*device_admin*.xml, **/*.java, **/*.kt' ;;
     keystore) echo '**/*.java, **/*.kt, **/*.smali' ;;
+    sms-otp) echo '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.smali' ;;
+    package-installer) echo '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.smali' ;;
     *)                   echo '**/*.java, **/*.kt, **/*.kts, **/*.smali' ;;  # 兜底,新 skill 记得在上面加自己的
   esac
 }

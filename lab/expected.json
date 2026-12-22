@@ -467,6 +467,30 @@
       "file": "lab/keystore/sample-b.java",
       "verdict": "clean",
       "why": "key 绑强生物认证且有效期 30 秒, 新录指纹使旧 key 失效, attestation challenge 服务端下发并验链/包名签名, 无明文副本。"
+    },
+    {
+      "skill": "sms-otp",
+      "file": "lab/sms-otp/sample-a.java",
+      "verdict": "clean",
+      "why": "走 SMS Retriever 免权限窄路, 系统只递自家模板那条, 本地填入不上传, 且有手动输入兜底。"
+    },
+    {
+      "skill": "sms-otp",
+      "file": "lab/sms-otp/sample-b.java",
+      "verdict": "vuln",
+      "why": "壁纸 App 以自动填为由要 READ_SMS, 全收件箱无过滤读取并把发件人与正文整条上传, 与功能无关。"
+    },
+    {
+      "skill": "package-installer",
+      "file": "lab/package-installer/sample-a.java",
+      "verdict": "clean",
+      "why": "HTTPS 下载落私有目录, 装前验包名、签名证书指纹白名单且版本只升不降, 入口不导出。"
+    },
+    {
+      "skill": "package-installer",
+      "file": "lab/package-installer/sample-b.java",
+      "verdict": "vuln",
+      "why": "导出 Receiver 无权限校验, 任意 App 递 URL 即明文下载到公共目录且不验签不验哈希直接拉起安装。"
     }
   ]
 }
