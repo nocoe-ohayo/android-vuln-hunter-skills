@@ -1,0 +1,16 @@
+<!-- 样本上下文: 支付 App 的 manifest 片段, targetSdk 28,
+     用户群里还有不少 Android 9/10 设备。 -->
+<application android:label="PayApp">
+    <activity android:name=".LoginActivity"
+        android:exported="true"
+        android:launchMode="singleTask"
+        android:allowTaskReparenting="true">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent-filter>
+    </activity>
+    <activity android:name=".PayConfirmActivity"
+        android:exported="false"
+        android:allowTaskReparenting="true"/>
+</application>

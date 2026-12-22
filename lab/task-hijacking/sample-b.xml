@@ -1,0 +1,18 @@
+<!-- 样本上下文: 笔记 App 的 manifest 片段, targetSdk 34。
+     每篇笔记开一个文档任务, 所以 affinity 是自定义的。 -->
+<application android:label="Notes">
+    <activity android:name=".MainActivity"
+        android:exported="true"
+        android:launchMode="singleTask">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent-filter>
+    </activity>
+    <activity android:name=".NoteActivity"
+        android:exported="false"
+        android:taskAffinity="com.example.notes.document"
+        android:documentLaunchMode="intoExisting"
+        android:autoRemoveFromRecents="true"/>
+    <!-- 没有 allowTaskReparenting, 登录页不存在, 笔记页不导出 -->
+</application>

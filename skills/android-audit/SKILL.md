@@ -6,13 +6,13 @@ description: Orchestrate a full Android APK security audit end to end — decomp
 # Android Audit (orchestrator) / 全量审计编排
 
 这是元 Skill：它自己不查某一类漏洞，它负责把「丢进来一个 APK」
-变成「一份能交的完整报告」。其余 24 个 Skill 是专科医生，
+变成「一份能交的完整报告」。其余 26 个 Skill 是专科医生，
 这个是分诊台 + 主治：先画攻击面，再决定谁上，最后把所有
 发现去重、裁决、汇总成一条口径。
 
 The orchestrator. It audits no single category itself: it turns
 "here is an APK" into one deduplicated, submittable report by
-mapping the attack surface, routing each surface to the 24
+mapping the attack surface, routing each surface to the 26
 specialist skills, and adjudicating overlaps.
 
 ## 安全门 / Safety gate（先过这一关）
@@ -148,6 +148,9 @@ unzip -l app.apk | head -100
 | allowBackup、fullBackupContent、dataExtractionRules、BackupAgent | backup-rules |
 | BIND_ACCESSIBILITY_SERVICE、无障碍 config、读屏/代点 | accessibility-service |
 
+| BIND_NOTIFICATION_LISTENER_SERVICE、StatusBarNotification、通知读/划/代点 | notification-listener |
+| taskAffinity、allowTaskReparenting、launchMode、activity-alias | task-hijacking |
+
 顺序建议：先入口类（exported / deep-link / webview / ipc /
 fileprovider / content-provider / pending-intent / intent-redirection /
 tapjacking-overlay / foreground-service），再数据类（storage / secrets / crypto / auth / biometric / clipboard），
@@ -186,6 +189,9 @@ dynamic / zip）。入口先行是因为链的起点决定后面发现的
 
 | token/数据库随云备份或 D2D 带走、恢复后可用 | backup-rules | plaintext-storage（落盘）、auth-session（token 后果） |
 | 无障碍全屏读屏上传、自动点确认绕同意 | accessibility-service | tapjacking-overlay（悬浮窗骗点）、privacy-permissions（采集） |
+
+| 通知全文上报、读完验证码划掉 | notification-listener | privacy-permissions（采集）、accessibility-service（读屏那条路） |
+| 假页面住进本 App 任务冒充登录 | task-hijacking | tapjacking-overlay（悬浮窗骗点）、deep-link（入口） |
 
 链式发现（A 入口 → B sink）合并成一条，标题写后果、证据写
 全链；两个可独立修复的根因才拆两条。严重程度按整条链的

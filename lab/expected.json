@@ -223,6 +223,18 @@
       "why": "文件里的长度字段不校验就往定长栈缓冲读, 外部可控文件触发栈溢出, 且入口可被外部触达。"
     },
     {
+      "skill": "notification-listener",
+      "file": "lab/notification-listener/sample-a.java",
+      "verdict": "vuln",
+      "why": "清理类 App 不分包名全量上报通知标题正文(验证码/聊天/银行都在里面), 读完验证码还划掉通知毁尸灭迹, 引导话术只说清理。"
+    },
+    {
+      "skill": "notification-listener",
+      "file": "lab/notification-listener/sample-b.java",
+      "verdict": "clean",
+      "why": "手表伴侣功能必需, 引导页明说读什么发到哪, 只经蓝牙发已配对设备, 不落盘不上报不划通知。"
+    },
+    {
       "skill": "pending-intent",
       "file": "lab/pending-intent/sample-a.java",
       "verdict": "vuln",
@@ -275,6 +287,18 @@
       "file": "lab/tapjacking-overlay/sample-b.java",
       "verdict": "clean",
       "why": "声明 SYSTEM_ALERT_WINDOW 是悬浮球功能; 转账确认页根布局过滤被遮挡点击、开了 hideOverlayWindows, 回调还查 obscured flag, 盖住也点不进去。"
+    },
+    {
+      "skill": "task-hijacking",
+      "file": "lab/task-hijacking/sample-a.xml",
+      "verdict": "vuln",
+      "why": "支付 App targetSdk 28, 登录页 singleTask+allowTaskReparenting, 支付确认页也允许重父化, StrandHogg 假页面能住进它的任务冒充登录/支付。"
+    },
+    {
+      "skill": "task-hijacking",
+      "file": "lab/task-hijacking/sample-b.xml",
+      "verdict": "clean",
+      "why": "自定义 affinity 是文档任务的正常用法, 笔记页不导出、无 allowTaskReparenting, 没有可被借住的登录类页面。"
     },
     {
       "skill": "webview-bridge",
