@@ -7,14 +7,15 @@ i ran blind test. it tied. so proves nothing yet.
 that run was on the old 30 samples. 15 real vuln, 15 fake one, looks real but not.
 run without skills: TP15 FP0 FN0 TN15.
 run with skills: TP15 FP0 FN0 TN15.
-lab now 66 samples (33/33). content-provider + pending-intent + tapjacking-overlay +
+lab now 70 samples (35/35). content-provider + pending-intent + tapjacking-overlay +
 biometric-auth + intent-redirection + foreground-service + clipboard-data +
 backup-rules + accessibility-service +
 notification-listener + task-hijacking +
 flag-secure + play-integrity +
 broadcast-spoofing + insecure-logging +
-vpn-service + autofill-service
-added after that run. new 36 not run yet, no score for them. don't quote one.
+vpn-service + autofill-service +
+local-server + ime-keyboard
+added after that run. new 40 not run yet, no score for them. don't quote one.
 same. 666 perfect score both time.
 
 bro don't quote this number. samples too textbook. ECB + hardcoded key vs AES-GCM + random nonce, strong model already know this, skills or not same result. also judge is same agent maintain this repo, and already seen answer summary in `lab/expected.json` before. so not clean test. i write all problem here: [lab/results/2026-12-22-blind-eval.md](lab/results/2026-12-22-blind-eval.md)
@@ -23,21 +24,21 @@ need harder samples. need judge never see this repo. before that, this number on
 
 ## what is this
 
-33 skills. for Claude Code / Codex / Cursor.
+35 skills. for Claude Code / Codex / Cursor.
 
 why make this. AI audit APK alone, it report everything. exported Activity = critical. WebView = RCE. see `api_key` string = secret leak. 100 findings, 90 is fake, real bug hide inside. very annoying.
 
-model not stupid. just nobody write down how researcher judge. what is evidence. what to throw away directly. severity how to give. report how to write. so i write my workflow down. 1 orchestrator + 32 specialist. that's it.
+model not stupid. just nobody write down how researcher judge. what is evidence. what to throw away directly. severity how to give. report how to write. so i write my workflow down. 1 orchestrator + 34 specialist. that's it.
 
 ## install
 
 ```bash
 npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh ecosystem, pick skills and agents interactively
 npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # skip the picking, install all for Claude Code + Codex
-curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.10.0/install.sh | bash -s -- --all
+curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.11.0/install.sh | bash -s -- --all
 ```
 
-curl one pin to `v1.10.0` tag, not main. pipe latest push to bash, too exciting, even my own repo. script download same tag tarball, check member before extract. link, `..` escape, too big file, all reject.
+curl one pin to `v1.11.0` tag, not main. pipe latest push to bash, too exciting, even my own repo. script download same tag tarball, check member before extract. link, `..` escape, too big file, all reject.
 
 or clone yourself:
 
@@ -55,7 +56,7 @@ cd android-vuln-hunter-skills
 
 Cursor must go into your project folder. so need path. npx version same: `npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`
 
-don't want all 33? ok:
+don't want all 35? ok:
 
 ```bash
 ./install.sh --list                                   # see names first
@@ -122,6 +123,9 @@ Cursor: copy each `SKILL.md` to `.cursor/rules/<name>.mdc`, add `globs`/`alwaysA
 - [vpn-service](skills/vpn-service/SKILL.md) — whole phone traffic goes through it. scope wider than the feature, plaintext forwarding, DNS outside tunnel. that is the bug.
 - [autofill-service](skills/autofill-service/SKILL.md) — hands passwords into other apps' forms. wrong domain suffix match or save-side harvesting, password delivered to phisher.
 
+- [local-server](skills/local-server/SKILL.md) — app runs its own http server on the phone. loopback is not a safe. no token + returns token/file = api for every app on the phone.
+- [ime-keyboard](skills/ime-keyboard/SKILL.md) — keyboard sees every keystroke, that part is normal. upload whole sentence with package name, learn from password field, that part is keylogger.
+
 want MASVS / CWE names for report? map here: [docs/masvs-map.md](docs/masvs-map.md). some row approximate, marked. don't quote those as exact.
 
 every skill same shape. when use, workflow, pitfalls, false positive exclude, evidence need, severity, report template. output can drop into bounty submission, no reformat.
@@ -154,7 +158,7 @@ the backup rules do not exclude this file (only conclude this after actually tes
 
 ## lab
 
-66 samples in `lab/`. 32 specialist, each at least 1 real + 1 trap, total 33/33. orchestrator no sample, it not single point. text / pseudocode only, no real APK need.
+70 samples in `lab/`. 34 specialist, each at least 1 real + 1 trap, total 35/35. orchestrator no sample, it not single point. text / pseudocode only, no real APK need.
 
 give samples to agent. don't let it see `lab/expected.json`. collect verdict json. then:
 
@@ -166,7 +170,7 @@ miss and false positive print reason. that part useful. tell you which skill exc
 
 want leak-proof, use `lab/blind.py`. it make blind pack, strip comment, neutral name, answer keep outside pack, score with separate key. detail [lab/README.md](lab/README.md). my one real run here [lab/results/2026-12-22-blind-eval.md](lab/results/2026-12-22-blind-eval.md), tied, problem all written there.
 
-later want: each skill 4-6 samples, harder one. half-right validation. whitelist wrong by one. need trace data flow across file. then find independent judge. not yet. the 36 new content-provider / pending-intent / tapjacking-overlay / biometric-auth / intent-redirection / foreground-service / clipboard-data / backup-rules / accessibility-service / notification-listener / task-hijacking / flag-secure / play-integrity / broadcast-spoofing / insecure-logging / vpn-service / autofill-service samples are ready to score, but no agent run on them yet.
+later want: each skill 4-6 samples, harder one. half-right validation. whitelist wrong by one. need trace data flow across file. then find independent judge. not yet. the 40 new content-provider / pending-intent / tapjacking-overlay / biometric-auth / intent-redirection / foreground-service / clipboard-data / backup-rules / accessibility-service / notification-listener / task-hijacking / flag-secure / play-integrity / broadcast-spoofing / insecure-logging / vpn-service / autofill-service / local-server / ime-keyboard samples are ready to score, but no agent run on them yet.
 
 numbers in this repo live in ten files. they drift before. so `python3 tests/check-consistency.py` check skill list, lab count, version, installer fingerprint all agree. add skill, run it first.
 

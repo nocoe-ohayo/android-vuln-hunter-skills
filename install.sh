@@ -14,7 +14,7 @@
 #   光凭 manifest 里写了名字不足以删东西——那玩意儿谁都能伪造。
 set -euo pipefail
 
-KNOWN_SKILLS="accessibility-service android-audit auth-session autofill-service backup-rules biometric-auth broadcast-spoofing cert-validation cleartext-traffic clipboard-data content-provider crypto-misuse deep-link dynamic-code-loading exported-components fileprovider flag-secure foreground-service hardcoded-secrets insecure-logging intent-redirection ipc-binder native-so notification-listener pending-intent plaintext-storage play-integrity privacy-permissions tapjacking-overlay task-hijacking vpn-service webview-bridge zip-slip"
+KNOWN_SKILLS="accessibility-service android-audit auth-session autofill-service backup-rules biometric-auth broadcast-spoofing cert-validation cleartext-traffic clipboard-data content-provider crypto-misuse deep-link dynamic-code-loading exported-components fileprovider flag-secure foreground-service hardcoded-secrets ime-keyboard insecure-logging intent-redirection ipc-binder local-server native-so notification-listener pending-intent plaintext-storage play-integrity privacy-permissions tapjacking-overlay task-hijacking vpn-service webview-bridge zip-slip"
 MANIFEST=".android-vuln-hunter-skills.manifest"
 MARKER=".avh-owned"
 OWNER_ID="android-vuln-hunter-skills"
@@ -28,17 +28,17 @@ CALLER_PWD="$PWD"  # 先记下调用者在哪，cd 之后 OLDPWD 不可靠。别
 # 可以提前定好：README 的 curl 链接和这里写同一个 tag，发版时
 # 给那个 commit 打上同名 tag 推上去，两边就严丝合缝。
 # 想再加一层校验的，设 AVH_TARBALL_SHA256=<哈希> 会在解压前比对。
-PINNED_REF="v1.10.0"
+PINNED_REF="v1.11.0"
 
 # 身边 skills/ 的内容指纹。只查 frontmatter 的 name: 行太弱了，
-# 谁都能照着抄 33 行假的出来，curl 版在别人项目目录里一跑就把
+# 谁都能照着抄 35 行假的出来，curl 版在别人项目目录里一跑就把
 # 假 skill 装进 ~/.claude 还报成功。所以逐文件对 SHA-256。
 # 代价：改了任何 SKILL.md 都得更新这里，不然本地跑会当成
 # 「不是我们的」跑去下载。tests 里有一条专门查这个，忘了更新
 # 测试会喊。重新生成就对每个文件跑 sha256sum 抄过来，没啥花活。
 SKILL_HASHES="
 skills/accessibility-service/SKILL.md 4bccf86bbde6839e0687b6e55dc1fed87e0f87250b357d8f47ae4237610b3ee7
-skills/android-audit/SKILL.md c92b5d9f6f1c4c616791be697d2301d5b2b57318d7b681943a361b3408a59686
+skills/android-audit/SKILL.md 9c639da6fed787d17b5b6c9b01e4003e70cdf35aa1719b4582306112f6fd7cf9
 skills/android-audit/templates/report.md ad4e2249172b0374c7626d277305f795e1f835d04a37c037f274214a83c4bec9
 skills/auth-session/SKILL.md 4cb218ea694ec4773a03e4eb8a1a2aeeecf5bc3c5ad9657f691ee8a366e83dd0
 skills/autofill-service/SKILL.md d9ab7c0087eb58e352d9ca7b71358a114e4fe3f4bfd13982bf9c1f55bd3914d1
@@ -57,9 +57,11 @@ skills/fileprovider/SKILL.md eefbb07abbdd3896e4ffa7a7ed64f45d93e98d69481e37a7fb2
 skills/flag-secure/SKILL.md e3dd3be0d73e7e1399fafa6857be78d25ebd1bce66da204e245104ecf9ca84e3
 skills/foreground-service/SKILL.md 80e7b67a16721510e89d7fba1eceef0854f38a04e1b9fd7794a6cddcc12830bb
 skills/hardcoded-secrets/SKILL.md 4c2916552c5dd792156817298b222f24a71ad2650b41a743fb80d9bed6c5a20c
+skills/ime-keyboard/SKILL.md f42477a71bf8f04528999595cf59280b38113ca9caaf039efe602f90d339dbac
 skills/insecure-logging/SKILL.md 5ca3f04bc93819c3ed427762e762df3a66f2d42f0e0bb1b1823702b81b333eb0
 skills/intent-redirection/SKILL.md b41fb6a0399bef3ca301412e13b1a1ac5a0b327674c8c65092aad50db5496083
 skills/ipc-binder/SKILL.md 16f38139ef3e3c0fd1087665e72f25fa551f6e8ccecd156ff277dd2ccbe13e0a
+skills/local-server/SKILL.md cd9f5236ea20ac33655418b76c29afcab1fe05050f81d9507077fa0ec8b097c0
 skills/native-so/SKILL.md 83043098fbb0659ce7e73e6d5f837dfbeb8d054234901e60b5922100f7427ace
 skills/notification-listener/SKILL.md 8984f16216ad7c4b5cf76d1d16a66da0d6f2e2b063657e7e6e9663b3cd571f7e
 skills/pending-intent/SKILL.md 64c32eee362533038b626cd79965476034312954ef2fbc9f439540f870fa4be8
@@ -90,7 +92,7 @@ usage() {
   echo "      ./install.sh --dry-run --all"
   echo "  --all 只装 Claude Code + Codex；Cursor 请显式 --cursor /path/to/project"
   echo "  --uninstall 不带目标时卸 Claude Code + Codex；--dry-run 只打印不落盘，可和 --uninstall 组合"
-  echo "  --list 列出 33 个 skill；--only a,b 只装这几个；--agents claude,codex 等于 --claude --codex"
+  echo "  --list 列出 35 个 skill；--only a,b 只装这几个；--agents claude,codex 等于 --claude --codex"
 }
 
 add_target() {
@@ -129,7 +131,7 @@ while [ $_i -lt ${#_args[@]} ]; do
       add_target cursor "$_arg" ;;
     --list)
       for n in $KNOWN_SKILLS; do echo "$n"; done; exit 0 ;;
-    --version|-v) echo "1.10.0"; exit 0 ;;
+    --version|-v) echo "1.11.0"; exit 0 ;;
     --only|--only=*)
       case "${_args[$_i]}" in --only=*) _v="${_args[$_i]#--only=}" ;;
         *) _i=$((_i + 1)); _v="${_args[$_i]:-}" ;; esac
@@ -181,10 +183,10 @@ if [ "$_has_explicit_cursor" -eq 1 ]; then
   done
   TARGET_KIND=("${_kinds[@]}"); TARGET_ARG=("${_args2[@]}")
 fi
-# --only 把 33 个全选了（不管顺序）就是全量。以前只认和名单
-# 一字不差的顺序，反着列全 33 个去卸载，旧版残留会被当成
+# --only 把 35 个全选了（不管顺序）就是全量。以前只认和名单
+# 一字不差的顺序，反着列全 35 个去卸载，旧版残留会被当成
 # 「没选中的」留下来，manifest 也清不干净。
-if [ -n "$SELECTED" ] && [ "$(echo $SELECTED | wc -w)" -eq 33 ]; then
+if [ -n "$SELECTED" ] && [ "$(echo $SELECTED | wc -w)" -eq 35 ]; then
   SELECTED="$KNOWN_SKILLS"
 fi
 if [ ${#TARGET_KIND[@]} -eq 0 ]; then
@@ -668,7 +670,7 @@ install_home() {  # $1=工具名 $2=dest
 # Cursor 的 globs 是逗号分隔的裸字符串，不是 YAML 数组——写成
 # ["**/*.java"] 那种它不认，规则永远不自动触发，还不报错。
 # 每个 skill 触发的文件也不一样：native-so 该盯 .cpp/.h，
-# ipc-binder 该盯 .aidl，33 条全挂同一串 xml/java 只会一开文件
+# ipc-binder 该盯 .aidl，35 条全挂同一串 xml/java 只会一开文件
 # 全涌进来。apk 是二进制，挂了也白挂，不挂。
 cursor_globs() {
   case "$1" in
@@ -705,6 +707,8 @@ cursor_globs() {
     insecure-logging) echo '**/*.java, **/*.kt, **/*.kts, **/*.smali' ;;
     vpn-service) echo '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.smali' ;;
     autofill-service) echo '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.smali' ;;
+    local-server) echo '**/*.java, **/*.kt, **/*.smali' ;;
+    ime-keyboard) echo '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.smali' ;;
     *)                   echo '**/*.java, **/*.kt, **/*.kts, **/*.smali' ;;  # 兜底,新 skill 记得在上面加自己的
   esac
 }

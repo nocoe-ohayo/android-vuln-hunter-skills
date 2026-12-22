@@ -6,13 +6,13 @@ description: Orchestrate a full Android APK security audit end to end — decomp
 # Android Audit (orchestrator) / 全量审计编排
 
 这是元 Skill：它自己不查某一类漏洞，它负责把「丢进来一个 APK」
-变成「一份能交的完整报告」。其余 28 个 Skill 是专科医生，
+变成「一份能交的完整报告」。其余 34 个 Skill 是专科医生，
 这个是分诊台 + 主治：先画攻击面，再决定谁上，最后把所有
 发现去重、裁决、汇总成一条口径。
 
 The orchestrator. It audits no single category itself: it turns
 "here is an APK" into one deduplicated, submittable report by
-mapping the attack surface, routing each surface to the 28
+mapping the attack surface, routing each surface to the 34
 specialist skills, and adjudicating overlaps.
 
 ## 安全门 / Safety gate（先过这一关）
@@ -159,6 +159,8 @@ unzip -l app.apk | head -100
 
 | VpnService、BIND_VPN_SERVICE、addRoute/addDnsServer、本地 VPN 过滤/加速 | vpn-service |
 | AutofillService、onFillRequest/onSaveRequest、Dataset/SaveInfo、Credential Manager provider | autofill-service |
+| ServerSocket、NanoHTTPD、embedded server、127.0.0.1 自调用、投屏/文件传输本地服务 | local-server |
+| InputMethodService、BIND_INPUT_METHOD、onStartInput、云候选/语音输入 | ime-keyboard |
 
 顺序建议：先入口类（exported / deep-link / webview / ipc /
 fileprovider / content-provider / pending-intent / intent-redirection /
@@ -210,6 +212,8 @@ dynamic / zip）。入口先行是因为链的起点决定后面发现的
 
 | 隧道收全机流量明文转发/DNS 泄露/误导同意开 VPN | vpn-service | privacy-permissions（采集）、cleartext-traffic（明文通道） |
 | 填充绑定可仿冒骗密码、保存侧收割表单上传 | autofill-service | plaintext-storage（凭据存储）、biometric-auth（认证门） |
+| 本地服务无鉴权回 token/文件、绑 0.0.0.0 局域网可达 | local-server | plaintext-storage（token 存储）、foreground-service（常驻监听） |
+| 输入整句上传、密码框学习/上报、词库明文 | ime-keyboard | plaintext-storage（词库落盘）、clipboard-data（剪贴板联想）、privacy-permissions（采集上报） |
 
 链式发现（A 入口 → B sink）合并成一条，标题写后果、证据写
 全链；两个可独立修复的根因才拆两条。严重程度按整条链的
@@ -279,7 +283,7 @@ Codex 时它就在 SKILL.md 旁边；Cursor 版只有一条 .mdc、没这个
 文件，那就用文末内嵌的骨架，别去仓库里找）。逐条发现按主报
 Skill 的报告模板写。汇总前过一遍完整性门：
 
-- 覆盖矩阵：22 个专科逐个标 已查 / 不适用（理由）/ 未查
+- 覆盖矩阵：34 个专科逐个标 已查 / 不适用（理由）/ 未查
   （理由，如加固壳、缺 split），不许空白
 - 每条发现：证据齐（专科 Skill 的 Evidence requirements）、
   前提写清（攻击者位置/交互/登录/验证身份）、没实测的标
@@ -325,7 +329,7 @@ Skill 的报告模板写。汇总前过一遍完整性门：
 1. 目标证据：包名、版本、targetSdk、签名、APK 哈希、完整性
    （split/加固情况）
 2. 攻击面清单：组件/入口/数据面/配置面，带判定依据
-3. 覆盖矩阵：22 个专科的查/不适用/未查状态与理由
+3. 覆盖矩阵：34 个专科的查/不适用/未查状态与理由
 4. 每条发现满足主报 Skill 的证据要求；链式发现证据覆盖全链
 5. 已排除项清单及每条的排除理由
 

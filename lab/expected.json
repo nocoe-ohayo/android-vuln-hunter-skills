@@ -223,6 +223,18 @@
       "why": "Firebase apiKey、publishable key 这类是公开标识, 设计上就随包分发, 不是密钥。"
     },
     {
+      "skill": "ime-keyboard",
+      "file": "lab/ime-keyboard/sample-a.java",
+      "verdict": "clean",
+      "why": "本地输入法离线组词、云候选默认关, 密码框和 NO_PERSONALIZED_LEARNING 字段不学习, 词库本地加密不随备份且可清空, 引导页也写明能看到全部输入, 能力与去向对得上。"
+    },
+    {
+      "skill": "ime-keyboard",
+      "file": "lab/ime-keyboard/sample-b.java",
+      "verdict": "vuln",
+      "why": "智能键盘不看 inputType, 每次提交把整段上下文连目标包名上传, 密码也学进明文词库还随备份走, 上传默认开且关不掉、引导页没提, 是带皮肤的键盘记录器。"
+    },
+    {
       "skill": "insecure-logging",
       "file": "lab/insecure-logging/sample-a.java",
       "verdict": "clean",
@@ -257,6 +269,18 @@
       "file": "lab/ipc-binder/sample-b.java",
       "verdict": "clean",
       "why": "接口入口先 enforceCallingPermission 做 signature 校验, 还限制路径范围。"
+    },
+    {
+      "skill": "local-server",
+      "file": "lab/local-server/sample-a.java",
+      "verdict": "vuln",
+      "why": "投屏助手本地服务端口写死、绑通配地址、无 token 校验, /api/session 直接回登录 token, /files/ 路径不拦 ../ 能读外部存储任意文件, 同机 App 和同 Wi-Fi 都能调, 是公开 API 不是本地服务。"
+    },
+    {
+      "skill": "local-server",
+      "file": "lab/local-server/sample-b.java",
+      "verdict": "clean",
+      "why": "文档预览服务只绑 loopback+随机端口, 每请求验随机 token 和 Host 头, 路径 canonical 校验锁在预览目录, 只回当前文档且关文档就停, 绑定/鉴权/生命周期都对。"
     },
     {
       "skill": "native-so",
