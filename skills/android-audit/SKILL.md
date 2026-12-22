@@ -6,13 +6,13 @@ description: Orchestrate a full Android APK security audit end to end — decomp
 # Android Audit (orchestrator) / 全量审计编排
 
 这是元 Skill：它自己不查某一类漏洞，它负责把「丢进来一个 APK」
-变成「一份能交的完整报告」。其余 26 个 Skill 是专科医生，
+变成「一份能交的完整报告」。其余 28 个 Skill 是专科医生，
 这个是分诊台 + 主治：先画攻击面，再决定谁上，最后把所有
 发现去重、裁决、汇总成一条口径。
 
 The orchestrator. It audits no single category itself: it turns
 "here is an APK" into one deduplicated, submittable report by
-mapping the attack surface, routing each surface to the 26
+mapping the attack surface, routing each surface to the 28
 specialist skills, and adjudicating overlaps.
 
 ## 安全门 / Safety gate（先过这一关）
@@ -151,6 +151,9 @@ unzip -l app.apk | head -100
 | BIND_NOTIFICATION_LISTENER_SERVICE、StatusBarNotification、通知读/划/代点 | notification-listener |
 | taskAffinity、allowTaskReparenting、launchMode、activity-alias | task-hijacking |
 
+| FLAG_SECURE、截屏/录屏、最近任务缩略图、敏感页防拍 | flag-secure |
+| Play Integrity、SafetyNet、integrity token、设备完整性判定 | play-integrity |
+
 顺序建议：先入口类（exported / deep-link / webview / ipc /
 fileprovider / content-provider / pending-intent / intent-redirection /
 tapjacking-overlay / foreground-service），再数据类（storage / secrets / crypto / auth / biometric / clipboard），
@@ -192,6 +195,9 @@ dynamic / zip）。入口先行是因为链的起点决定后面发现的
 
 | 通知全文上报、读完验证码划掉 | notification-listener | privacy-permissions（采集）、accessibility-service（读屏那条路） |
 | 假页面住进本 App 任务冒充登录 | task-hijacking | tapjacking-overlay（悬浮窗骗点）、deep-link（入口） |
+
+| 敏感页可录屏/缩略图留原图 | flag-secure | tapjacking-overlay（悬浮窗骗点）、accessibility-service（读屏） |
+| 完整性判定客户端放行/可重放 | play-integrity | auth-session（登录态）、native-so（改包检测实现） |
 
 链式发现（A 入口 → B sink）合并成一条，标题写后果、证据写
 全链；两个可独立修复的根因才拆两条。严重程度按整条链的

@@ -163,6 +163,18 @@
       "why": "root-path 把整个文件系统都纳入可分享范围, 外部参数决定分享哪个文件, 等于开放任意文件读取。"
     },
     {
+      "skill": "flag-secure",
+      "file": "lab/flag-secure/sample-a.java",
+      "verdict": "clean",
+      "why": "敏感支付页 setContentView 前加 FLAG_SECURE, 密码 Dialog 的 window 同样加, 非敏感页留截屏给客服报障, 范围和时机都对。"
+    },
+    {
+      "skill": "flag-secure",
+      "file": "lab/flag-secure/sample-b.java",
+      "verdict": "vuln",
+      "why": "余额+完整卡号+收款码页和密码 BottomSheet 都没加 FLAG_SECURE, 截屏回调只是事后提醒挡不住录屏和缩略图, 敏感内容可被拍走。"
+    },
+    {
       "skill": "foreground-service",
       "file": "lab/foreground-service/sample-a.java",
       "verdict": "clean",
@@ -263,6 +275,18 @@
       "file": "lab/plaintext-storage/sample-b.java",
       "verdict": "clean",
       "why": "token 进 Keystore 加密存储, 明文 prefs 里只有主题和尾号展示, 且禁止备份。"
+    },
+    {
+      "skill": "play-integrity",
+      "file": "lab/play-integrity/sample-a.java",
+      "verdict": "vuln",
+      "why": "提现判定全在客户端本地看 verdict, nonce 写死, token 不发服务端, 请求失败还直接放行, 改包删 if 或让请求失败就绕过。"
+    },
+    {
+      "skill": "play-integrity",
+      "file": "lab/play-integrity/sample-b.java",
+      "verdict": "clean",
+      "why": "服务端下发一次性 nonce, token 发服务端验签名/nonce/包名/指纹/时间戳并要求 MEETS_DEVICE_INTEGRITY, 判定弱或请求失败降级限额加短信验证。"
     },
     {
       "skill": "privacy-permissions",

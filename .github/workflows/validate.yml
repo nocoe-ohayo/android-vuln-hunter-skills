@@ -9,7 +9,7 @@ jobs:
         run: |
           count=$(ls skills/*/SKILL.md | wc -l)
           echo "skills: $count"
-          test "$count" -ge 27
+          test "$count" -ge 29
           for f in skills/*/SKILL.md; do
             head -5 "$f" | grep -q "^name:" || { echo "missing name: $f"; exit 1; }
             head -5 "$f" | grep -q "^description:" || { echo "missing description: $f"; exit 1; }
@@ -28,19 +28,19 @@ jobs:
         run: |
           export HOME=$(mktemp -d)
           ./install.sh --all
-          test "$(ls ~/.claude/skills | wc -l)" -eq 27
-          test "$(ls ~/.codex/skills | wc -l)" -eq 27
+          test "$(ls ~/.claude/skills | wc -l)" -eq 29
+          test "$(ls ~/.codex/skills | wc -l)" -eq 29
           test ! -d .cursor
       - name: test install --codex alone
         run: |
           export HOME=$(mktemp -d)
           ./install.sh --codex
-          test "$(ls ~/.codex/skills | wc -l)" -eq 27
+          test "$(ls ~/.codex/skills | wc -l)" -eq 29
       - name: test install --cursor into a project
         run: |
           proj=$(mktemp -d)
           ./install.sh --cursor "$proj"
-          test "$(ls "$proj"/.cursor/rules/*.mdc | wc -l)" -eq 27
+          test "$(ls "$proj"/.cursor/rules/*.mdc | wc -l)" -eq 29
           for f in "$proj"/.cursor/rules/*.mdc; do
             grep -q "^globs:" "$f" || { echo "missing globs: $f"; exit 1; }
             grep -q "^alwaysApply: false" "$f" || { echo "missing alwaysApply: $f"; exit 1; }
