@@ -6,13 +6,13 @@ description: Orchestrate a full Android APK security audit end to end — decomp
 # Android Audit (orchestrator) / 全量审计编排
 
 这是元 Skill：它自己不查某一类漏洞，它负责把「丢进来一个 APK」
-变成「一份能交的完整报告」。其余 40 个 Skill 是专科医生，
+变成「一份能交的完整报告」。其余 42 个 Skill 是专科医生，
 这个是分诊台 + 主治：先画攻击面，再决定谁上，最后把所有
 发现去重、裁决、汇总成一条口径。
 
 The orchestrator. It audits no single category itself: it turns
 "here is an APK" into one deduplicated, submittable report by
-mapping the attack surface, routing each surface to the 40
+mapping the attack surface, routing each surface to the 42
 specialist skills, and adjudicating overlaps.
 
 ## 安全门 / Safety gate（先过这一关）
@@ -167,6 +167,8 @@ unzip -l app.apk | head -100
 | AndroidKeyStore、KeyGenParameterSpec、setUserAuthenticationRequired、attestation | keystore |
 | READ_SMS/RECEIVE_SMS、SmsRetriever、验证码自动填、默认短信角色 | sms-otp |
 | REQUEST_INSTALL_PACKAGES、PackageInstaller、自更新下载 APK | package-installer |
+| HostApduService、apduservice AID、NDEF 标签、卡模拟 | nfc-hce |
+| BluetoothGattServer、BLE 广播/扫描、经典蓝牙 socket、配对绑定 | bluetooth-ble |
 
 顺序建议：先入口类（exported / deep-link / webview / ipc /
 fileprovider / content-provider / pending-intent / intent-redirection /
@@ -226,6 +228,8 @@ dynamic / zip）。入口先行是因为链的起点决定后面发现的
 | key 未绑认证可静默用、attestation 只在客户端验 | keystore | crypto-misuse（算法参数）、biometric-auth（指纹门）、plaintext-storage（明文副本） |
 | 全量读短信上传、吞/删验证码短信 | sms-otp | notification-listener（通知读码）、privacy-permissions（采集口径） |
 | 下载 APK 不验签就装、导出入口借手装机 | package-installer | cleartext-traffic/cert-validation（下载通道）、dynamic-code-loading（进程内加载） |
+| 锁屏静默应答、静态应答可重放、NDEF 注入 | nfc-hce | deep-link/webview-bridge（标签链接后果）、keystore（凭据保护） |
+| 特征值裸写、指令可重放、广播固定标识 | bluetooth-ble | privacy-permissions（扫描上报）、package-installer（OTA 验签口径） |
 
 链式发现（A 入口 → B sink）合并成一条，标题写后果、证据写
 全链；两个可独立修复的根因才拆两条。严重程度按整条链的
@@ -295,7 +299,7 @@ Codex 时它就在 SKILL.md 旁边；Cursor 版只有一条 .mdc、没这个
 文件，那就用文末内嵌的骨架，别去仓库里找）。逐条发现按主报
 Skill 的报告模板写。汇总前过一遍完整性门：
 
-- 覆盖矩阵：40 个专科逐个标 已查 / 不适用（理由）/ 未查
+- 覆盖矩阵：42 个专科逐个标 已查 / 不适用（理由）/ 未查
   （理由，如加固壳、缺 split），不许空白
 - 每条发现：证据齐（专科 Skill 的 Evidence requirements）、
   前提写清（攻击者位置/交互/登录/验证身份）、没实测的标
@@ -375,6 +379,62 @@ Java.perform(function () {
 复验完清理:卸载测试 App、撤销授予的
 权限、清掉测试账号数据,设备恢复原样。
 
+### 6.5 链式攻击:单点都不够,串起来才够
+
+专科查的是单点,真能打的往往是链:
+deep link 进来 → 参数进 WebView →
+bridge 拿 token。每一环单独看都
+"好像还行",串完就是远程拿登录态。
+全量审计最后一步,专门把已确认的
+入口和 sink 试着串一遍。
+
+**怎么串。** 入口清单(导出组件、
+deep link、NDEF 标签、本地端口、
+广播)和 sink 清单(token、文件、
+装包、策略触发、敏感指令)各列
+一张表,逐对问:入口的输出能不能
+喂到 sink 的输入,中间校验断不断。
+能串的写成一条链式发现,标题写
+最终后果,证据写全每一环——断
+一环,整条链就不成立,所以每一环
+都要有实测或代码证据,不能靠
+"应该能"。
+
+**定级按整链前提算,不叠加。**
+链的前提是各环前提的并集:要用户
+点链接 + 要已登录 + 要同机 App,
+三个前提都在,等级就按最苛刻的
+组合压,不是把三条 Medium 加成
+Critical。反过来,远程零交互直达
+sink 的链,哪怕每一环单独只有
+Medium,整链可以是 High——决定
+等级的是攻击者实际要付出的代价
+和最终后果,不是环节分数。
+
+**常见链形,先查这几条:**
+
+- deep link / NDEF → WebView →
+  JS bridge → token/文件
+- 导出组件 → intent 重定向 →
+  内部敏感页/Provider
+- 广播伪造 → 状态变更(支付/
+  登录结果)→ 业务放行
+- 本地端口无鉴权 → token/文件
+  → 冒充用户调接口
+- 下载不验签 → 装包/加载 dex
+  → 代码执行
+- 通知/无障碍读码 → 自动填/
+  代点确认 → 绕过用户确认
+
+**断链也写进报告。** 试过串但
+断在某一环的(校验在、权限挡住、
+参数到不了 sink),在已排除项里
+写一句断在哪。这是覆盖证明:
+读者知道你试过链,不是只查单点。
+链上某一环是"疑似/待验证"的,
+整链标待验证,等级按未实测
+口径封顶 Medium。
+
 ## Pitfalls / 踩坑记录
 
 - **扫描器输出直接当报告。** apkhawk/strings/grep 命中的是
@@ -411,7 +471,7 @@ Java.perform(function () {
 1. 目标证据：包名、版本、targetSdk、签名、APK 哈希、完整性
    （split/加固情况）
 2. 攻击面清单：组件/入口/数据面/配置面，带判定依据
-3. 覆盖矩阵：40 个专科的查/不适用/未查状态与理由
+3. 覆盖矩阵：42 个专科的查/不适用/未查状态与理由
 4. 每条发现满足主报 Skill 的证据要求；链式发现证据覆盖全链
 5. 已排除项清单及每条的排除理由
 

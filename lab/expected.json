@@ -491,6 +491,30 @@
       "file": "lab/package-installer/sample-b.java",
       "verdict": "vuln",
       "why": "导出 Receiver 无权限校验, 任意 App 递 URL 即明文下载到公共目录且不验签不验哈希直接拉起安装。"
+    },
+    {
+      "skill": "nfc-hce",
+      "file": "lab/nfc-hce/sample-a.java",
+      "verdict": "clean",
+      "why": "支付 AID 组要求解锁, 应答为绑金额的动态令牌且短有效期, 未知指令拒绝, NDEF 链接打开前确认并查白名单。"
+    },
+    {
+      "skill": "nfc-hce",
+      "file": "lab/nfc-hce/sample-b.java",
+      "verdict": "vuln",
+      "why": "门禁 HCE 未设 requireDeviceUnlock 锁屏静默应答, 且应答是固定卡号加静态校验值, 录一次即可重放冒充。"
+    },
+    {
+      "skill": "bluetooth-ble",
+      "file": "lab/bluetooth-ble/sample-a.java",
+      "verdict": "clean",
+      "why": "开锁特征值要求加密 MITM 写权限, 数字比较配对, 指令带计数器与签名防重放, 广播无固定标识。"
+    },
+    {
+      "skill": "bluetooth-ble",
+      "file": "lab/bluetooth-ble/sample-b.java",
+      "verdict": "vuln",
+      "why": "开锁特征值裸写权限不要求绑定加密, 写入不验设备身份收到 0x01 即开锁, 广播还带固定用户 ID 可追踪。"
     }
   ]
 }

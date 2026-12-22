@@ -1,12 +1,12 @@
 # 靶场 / Lab
 
-光说「只报有证据的」没用，得能测。这里 82 个样本：每个专科
-skill（40 个；android-audit 是编排元 skill，无单点样本）至少
-一个真漏洞、一个看着很像、其实没事的（误报陷阱），全场 41 真
-41 假。样本是文本/伪代码，上下文写在文件头注释里，不需要真 APK。
+光说「只报有证据的」没用，得能测。这里 86 个样本：每个专科
+skill（42 个；android-audit 是编排元 skill，无单点样本）至少
+一个真漏洞、一个看着很像、其实没事的（误报陷阱），全场 43 真
+43 假。样本是文本/伪代码，上下文写在文件头注释里，不需要真 APK。
 content-provider / pending-intent / tapjacking-overlay /
 biometric-auth / intent-redirection / foreground-service /
-clipboard-data / backup-rules / accessibility-service / notification-listener / task-hijacking / flag-secure / play-integrity / broadcast-spoofing / insecure-logging / vpn-service / autofill-service / local-server / ime-keyboard / media-projection / account-manager / device-admin / keystore / sms-otp / package-installer 的 52 个新样本还没跑过 agent，
+clipboard-data / backup-rules / accessibility-service / notification-listener / task-hijacking / flag-secure / play-integrity / broadcast-spoofing / insecure-logging / vpn-service / autofill-service / local-server / ime-keyboard / media-projection / account-manager / device-admin / keystore / sms-otp / package-installer / nfc-hce / bluetooth-ble 的 56 个新样本还没跑过 agent，
 只有样本就绪、没有成绩。
 
 ## 怎么测一个 Agent
@@ -73,7 +73,7 @@ seed(顺序等于公开的);key 路径若落在包内会被拒绝。
 ## 实测结果
 
 2026-12-22 真跑了一轮 blind eval(with / without skills 各 30 个旧样本,
-都是 15/15、误报 0/15;之后新增的 52 个样本还没跑),原始 verdicts、评分输出和逐样本表在
+都是 15/15、误报 0/15;之后新增的 56 个样本还没跑),原始 verdicts、评分输出和逐样本表在
 [results/2026-12-22-blind-eval.md](results/2026-12-22-blind-eval.md)。
 先看里面的局限再引用数字:judge 事先读过 `expected.json` 的摘要,
 这是自测不是独立盲测;样本也太典型,两轮都撞天花板,测不出 skills
