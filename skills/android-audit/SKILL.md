@@ -6,13 +6,13 @@ description: Orchestrate a full Android APK security audit end to end — decomp
 # Android Audit (orchestrator) / 全量审计编排
 
 这是元 Skill：它自己不查某一类漏洞，它负责把「丢进来一个 APK」
-变成「一份能交的完整报告」。其余 34 个 Skill 是专科医生，
+变成「一份能交的完整报告」。其余 36 个 Skill 是专科医生，
 这个是分诊台 + 主治：先画攻击面，再决定谁上，最后把所有
 发现去重、裁决、汇总成一条口径。
 
 The orchestrator. It audits no single category itself: it turns
 "here is an APK" into one deduplicated, submittable report by
-mapping the attack surface, routing each surface to the 34
+mapping the attack surface, routing each surface to the 36
 specialist skills, and adjudicating overlaps.
 
 ## 安全门 / Safety gate（先过这一关）
@@ -161,6 +161,8 @@ unzip -l app.apk | head -100
 | AutofillService、onFillRequest/onSaveRequest、Dataset/SaveInfo、Credential Manager provider | autofill-service |
 | ServerSocket、NanoHTTPD、embedded server、127.0.0.1 自调用、投屏/文件传输本地服务 | local-server |
 | InputMethodService、BIND_INPUT_METHOD、onStartInput、云候选/语音输入 | ime-keyboard |
+| MediaProjection、createScreenCaptureIntent、VirtualDisplay、录屏/投屏/截图助手 | media-projection |
+| AbstractAccountAuthenticator、AccountManager、getAuthToken、authenticator.xml、同步适配器 | account-manager |
 
 顺序建议：先入口类（exported / deep-link / webview / ipc /
 fileprovider / content-provider / pending-intent / intent-redirection /
@@ -214,6 +216,8 @@ dynamic / zip）。入口先行是因为链的起点决定后面发现的
 | 填充绑定可仿冒骗密码、保存侧收割表单上传 | autofill-service | plaintext-storage（凭据存储）、biometric-auth（认证门） |
 | 本地服务无鉴权回 token/文件、绑 0.0.0.0 局域网可达 | local-server | plaintext-storage（token 存储）、foreground-service（常驻监听） |
 | 输入整句上传、密码框学习/上报、词库明文 | ime-keyboard | plaintext-storage（词库落盘）、clipboard-data（剪贴板联想）、privacy-permissions（采集上报） |
+| 同意令牌复用持续录屏、画面帧上传、停用后仍截 | media-projection | flag-secure（敏感页防录）、foreground-service（录屏前台服务）、privacy-permissions（采集上报） |
+| 认证器不验调用方就给 token、userdata 存密码 | account-manager | auth-session（token 生命周期）、ipc-binder（Binder 调用方校验）、plaintext-storage（凭据落盘） |
 
 链式发现（A 入口 → B sink）合并成一条，标题写后果、证据写
 全链；两个可独立修复的根因才拆两条。严重程度按整条链的
@@ -283,7 +287,7 @@ Codex 时它就在 SKILL.md 旁边；Cursor 版只有一条 .mdc、没这个
 文件，那就用文末内嵌的骨架，别去仓库里找）。逐条发现按主报
 Skill 的报告模板写。汇总前过一遍完整性门：
 
-- 覆盖矩阵：34 个专科逐个标 已查 / 不适用（理由）/ 未查
+- 覆盖矩阵：36 个专科逐个标 已查 / 不适用（理由）/ 未查
   （理由，如加固壳、缺 split），不许空白
 - 每条发现：证据齐（专科 Skill 的 Evidence requirements）、
   前提写清（攻击者位置/交互/登录/验证身份）、没实测的标
@@ -292,6 +296,76 @@ Skill 的报告模板写。汇总前过一遍完整性门：
   的覆盖证明，不是凑字数
 - 修复优先级：远程可触发 > 本地 App 可触发 > 需物理/备份
   前提 > 配置建议
+
+### 5.5 动态验证:adb + frida 实操(静态结论落地)
+
+静态看到"好像没校验",动态跑一遍才算数。
+顺序别反:先 adb 探入口,再 frida 看运行时,
+最后普通 App 复验。只在隔离模拟器/测试机上,
+测试账号假数据,抓包只看目标 App 自己的流量。
+
+**adb 先探面。** 这些命令只证明入口存在,
+不证明普通 App 能利用(shell 是 UID 2000):
+
+```bash
+adb shell pm list packages | grep <包名>          # 装没装、包名对不对
+adb shell dumpsys package <包名> | head -80        # 组件导出、权限、签名
+adb shell am start -n <包名>/.SomeActivity         # 导出 Activity 能不能直达
+adb shell am broadcast -a <action> --es k poc-marker  # 导出 Receiver 探针,只带假标记
+adb shell appops get <包名>                        # 权限实际授予状态
+adb shell ss -tlnp                                 # 本地监听端口(local-server 面)
+adb logcat -s <tag>                                # 只看目标自己的日志输出
+```
+
+- `run-as <包名>` 只对 debuggable 包可用,
+  release 包跑不通是正常,别把这当发现;
+  能 run-as 看私有目录的,先确认是不是
+  正式包再下结论。
+- 探针一律只读/假标记:不发真实 token,
+  不触发转账/删号/发消息这类改状态动作。
+  探到入口就停,利用链用测试 App 证明。
+
+**frida 看运行时。** 静态看不清的判定
+(校验到底走没走、参数运行时是什么),
+hook 一下比猜强:
+
+```bash
+frida-ps -U                       # 设备上进程列表,确认目标在跑
+frida -U -f <包名>                # spawn 方式启动,抓早期逻辑
+frida -U -n <进程名>              # attach 已运行进程
+```
+
+```javascript
+// 骨架:只观察,不改返回值。先看判定函数被谁调、参数是什么。
+Java.perform(function () {
+  var Cls = Java.use('com.example.SomeCheck');
+  Cls.verify.implementation = function (input) {
+    var ret = this.verify(input);
+    console.log('[verify] input=' + input + ' -> ' + ret);
+    return ret;
+  };
+});
+```
+
+- 先观察后干预:改返回值绕过校验只能
+  证明"校验在客户端",不能证明服务端
+  也放行。结论分开写,别混成一条。
+- frida-server 版本和架构要和设备对上,
+  对不上先换 server,别怀疑目标。
+  非 root 设备用 gadget 只适用于自己
+  重打包的测试包,重打包过的包结论
+  要标注,不能当原包证据。
+- hook 到的 token/密钥只记"存在/长度/
+  去向",不抄全量进报告和截图。
+
+**普通 App 复验(定级靠这步)。** 关键
+发现最后用普通权限、不同签名的测试 App
+再打一遍:导出组件、Provider、本地端口、
+认证器 token,都是这条路。adb 能打、
+普通 App 打不了的,定级按普通 App 的
+结果写,adb 结果只作入口证据。
+复验完清理:卸载测试 App、撤销授予的
+权限、清掉测试账号数据,设备恢复原样。
 
 ## Pitfalls / 踩坑记录
 
@@ -329,7 +403,7 @@ Skill 的报告模板写。汇总前过一遍完整性门：
 1. 目标证据：包名、版本、targetSdk、签名、APK 哈希、完整性
    （split/加固情况）
 2. 攻击面清单：组件/入口/数据面/配置面，带判定依据
-3. 覆盖矩阵：34 个专科的查/不适用/未查状态与理由
+3. 覆盖矩阵：36 个专科的查/不适用/未查状态与理由
 4. 每条发现满足主报 Skill 的证据要求；链式发现证据覆盖全链
 5. 已排除项清单及每条的排除理由
 

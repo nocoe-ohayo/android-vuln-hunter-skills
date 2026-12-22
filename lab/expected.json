@@ -13,6 +13,18 @@
       "why": "视障朗读工具 packageNames 只限自家包、只订阅焦点事件、本地 TTS 不上传、跳过密码框、不代点, 引导页也写清了范围, 能力与功能对得上。"
     },
     {
+      "skill": "account-manager",
+      "file": "lab/account-manager/sample-a.java",
+      "verdict": "clean",
+      "why": "自家账号认证器 getAuthToken 先验调用方包名+签名证书哈希, 只给自家 App 短命 token, 密码不进 userdata, peekAuthToken 不对外, 账号移除时吊销服务端 token, 递 token 前验人了。"
+    },
+    {
+      "skill": "account-manager",
+      "file": "lab/account-manager/sample-b.java",
+      "verdict": "vuln",
+      "why": "认证器 getAuthToken 不看调用方是谁, 任意 App 报个账号名就拿到长期 auth token, userdata 里还存明文密码, peekAuthToken 同样不设防, 等于把登录态挂在系统账号页任人取。"
+    },
+    {
       "skill": "auth-session",
       "file": "lab/auth-session/sample-a.java",
       "verdict": "clean",
@@ -281,6 +293,18 @@
       "file": "lab/local-server/sample-b.java",
       "verdict": "clean",
       "why": "文档预览服务只绑 loopback+随机端口, 每请求验随机 token 和 Host 头, 路径 canonical 校验锁在预览目录, 只回当前文档且关文档就停, 绑定/鉴权/生命周期都对。"
+    },
+    {
+      "skill": "media-projection",
+      "file": "lab/media-projection/sample-a.java",
+      "verdict": "vuln",
+      "why": "截图助手把一次录屏同意的 resultData 存下来反复复用, 开机自启后不经用户再确认就持续截屏, 画面帧压缩上传做云识别, 引导页只说一键截图没提持续录屏, 是同意一次录一辈子。"
+    },
+    {
+      "skill": "media-projection",
+      "file": "lab/media-projection/sample-b.java",
+      "verdict": "clean",
+      "why": "投屏 App 每次会话重新走系统同意弹窗, 令牌用完即弃不落盘, 前台服务通知常驻可见可停, 画面只投到用户选的设备不上传不落盘, 功能关即停 VirtualDisplay, 同意与范围对得上。"
     },
     {
       "skill": "native-so",
