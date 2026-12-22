@@ -49,6 +49,18 @@
       "why": "登录接口明文 HTTP 且全局放行 cleartext, 同网段中间人直接拿到账号密码。"
     },
     {
+      "skill": "clipboard-data",
+      "file": "lab/clipboard-data/sample-a.java",
+      "verdict": "vuln",
+      "why": "钱包监听剪贴板, 一发现 BTC 地址就静默换成平台归集地址, 确认页还只显头尾, 用户粘贴转账等于把钱打给别人。"
+    },
+    {
+      "skill": "clipboard-data",
+      "file": "lab/clipboard-data/sample-b.java",
+      "verdict": "clean",
+      "why": "复制密码是用户主动点的, 带 EXTRA_IS_SENSITIVE 藏预览, 45 秒后只清自己写的那条, 不监听不读剪贴板也不打日志, 是密码管理器的标准做法。"
+    },
+    {
       "skill": "content-provider",
       "file": "lab/content-provider/sample-a.java",
       "verdict": "vuln",
@@ -125,6 +137,18 @@
       "file": "lab/fileprovider/sample-b.xml",
       "verdict": "vuln",
       "why": "root-path 把整个文件系统都纳入可分享范围, 外部参数决定分享哪个文件, 等于开放任意文件读取。"
+    },
+    {
+      "skill": "foreground-service",
+      "file": "lab/foreground-service/sample-a.java",
+      "verdict": "clean",
+      "why": "非导出的 mediaPlayback 服务, 用户点播放才启动, 通知写明曲目且带停止动作, 停了就 stopForeground, type 和实际工作一致。"
+    },
+    {
+      "skill": "foreground-service",
+      "file": "lab/foreground-service/sample-b.java",
+      "verdict": "vuln",
+      "why": "导出的 location 前台服务无权限, 任意 App 带 uploadUrl 就能启动定位上传, 通知只写低优先级的同步中且无停止动作, 登出还不停服务。"
     },
     {
       "skill": "hardcoded-secrets",

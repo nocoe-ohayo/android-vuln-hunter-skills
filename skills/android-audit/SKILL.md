@@ -6,13 +6,13 @@ description: Orchestrate a full Android APK security audit end to end — decomp
 # Android Audit (orchestrator) / 全量审计编排
 
 这是元 Skill：它自己不查某一类漏洞，它负责把「丢进来一个 APK」
-变成「一份能交的完整报告」。其余 18 个 Skill 是专科医生，
+变成「一份能交的完整报告」。其余 22 个 Skill 是专科医生，
 这个是分诊台 + 主治：先画攻击面，再决定谁上，最后把所有
 发现去重、裁决、汇总成一条口径。
 
 The orchestrator. It audits no single category itself: it turns
 "here is an APK" into one deduplicated, submittable report by
-mapping the attack surface, routing each surface to the 17
+mapping the attack surface, routing each surface to the 22
 specialist skills, and adjudicating overlaps.
 
 ## 安全门 / Safety gate（先过这一关）
@@ -142,10 +142,12 @@ unzip -l app.apk | head -100
 | 登录态、refresh、登出 | auth-session |
 | 指纹/面部解锁、BiometricPrompt、应用锁 | biometric-auth |
 | 嵌套 Intent、中转/路由组件、借身份开内部页 | intent-redirection |
+| 前台服务、foregroundServiceType、后台定位/录音/录屏 | foreground-service |
+| 剪贴板读写、粘贴替换、复制口令 | clipboard-data |
 
 顺序建议：先入口类（exported / deep-link / webview / ipc /
 fileprovider / content-provider / pending-intent / intent-redirection /
-tapjacking-overlay），再数据类（storage / secrets / crypto / auth / biometric），
+tapjacking-overlay / foreground-service），再数据类（storage / secrets / crypto / auth / biometric / clipboard），
 最后通道与配置类（cleartext / cert / privacy / native /
 dynamic / zip）。入口先行是因为链的起点决定后面发现的
 可达性——够不着的 sink 定级要打折。
@@ -176,6 +178,8 @@ dynamic / zip）。入口先行是因为链的起点决定后面发现的
 | SDK 同意前采集 + HTTP 回传 | privacy-permissions（采集） | cleartext-traffic（通道） |
 | 指纹只是 UI 门、旁路读 token | biometric-auth | auth-session（token 后果）、exported-components（旁路入口） |
 | 嵌套 Intent 转发打开内部组件 | intent-redirection | exported-components（入口）、pending-intent（支票式借身份） |
+| 前台服务被外部启动/登出后仍采集 | foreground-service | exported-components（入口）、privacy-permissions（采集） |
+| 剪贴板被读走上传/粘贴被替换 | clipboard-data | privacy-permissions（去向）、plaintext-storage（落盘） |
 
 链式发现（A 入口 → B sink）合并成一条，标题写后果、证据写
 全链；两个可独立修复的根因才拆两条。严重程度按整条链的
@@ -245,7 +249,7 @@ Codex 时它就在 SKILL.md 旁边；Cursor 版只有一条 .mdc、没这个
 文件，那就用文末内嵌的骨架，别去仓库里找）。逐条发现按主报
 Skill 的报告模板写。汇总前过一遍完整性门：
 
-- 覆盖矩阵：18 个专科逐个标 已查 / 不适用（理由）/ 未查
+- 覆盖矩阵：22 个专科逐个标 已查 / 不适用（理由）/ 未查
   （理由，如加固壳、缺 split），不许空白
 - 每条发现：证据齐（专科 Skill 的 Evidence requirements）、
   前提写清（攻击者位置/交互/登录/验证身份）、没实测的标
@@ -291,7 +295,7 @@ Skill 的报告模板写。汇总前过一遍完整性门：
 1. 目标证据：包名、版本、targetSdk、签名、APK 哈希、完整性
    （split/加固情况）
 2. 攻击面清单：组件/入口/数据面/配置面，带判定依据
-3. 覆盖矩阵：18 个专科的查/不适用/未查状态与理由
+3. 覆盖矩阵：22 个专科的查/不适用/未查状态与理由
 4. 每条发现满足主报 Skill 的证据要求；链式发现证据覆盖全链
 5. 已排除项清单及每条的排除理由
 
