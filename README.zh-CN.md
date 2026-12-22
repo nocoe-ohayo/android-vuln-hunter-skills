@@ -14,10 +14,10 @@
 ```bash
 npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh 生态，交互选 skill 和 agent
 npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # 不想选，直接全装 Claude Code + Codex
-curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.9.0/install.sh | bash -s -- --all
+curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.10.0/install.sh | bash -s -- --all
 ```
 
-curl 版固定到 `v1.9.0` tag，不追 `main`——推了什么就执行什么太刺激。脚本下载 tarball 时下的是同一个 tag（别把脚本钉一个 commit、tarball 钉它爹，那样装到的永远是上一版的 skill），解压前查成员（链接、`..` 逃逸、大小上限都拒）。维护者注：发新版时上面链接里的 tag 和 `install.sh` 里的 `PINNED_REF` 一起换，再给那个 commit 打上同名 tag 推上去——tag 在 GitHub 上不存在的话这条 curl 直接 404。
+curl 版固定到 `v1.10.0` tag，不追 `main`——推了什么就执行什么太刺激。脚本下载 tarball 时下的是同一个 tag（别把脚本钉一个 commit、tarball 钉它爹，那样装到的永远是上一版的 skill），解压前查成员（链接、`..` 逃逸、大小上限都拒）。维护者注：发新版时上面链接里的 tag 和 `install.sh` 里的 `PINNED_REF` 一起换，再给那个 commit 打上同名 tag 推上去——tag 在 GitHub 上不存在的话这条 curl 直接 404。
 
 装完把 APK 丢给 Agent 说一句「用 android-audit 全量审计这个 APK，只报有证据的」就行；只查一类就点名对应专科 Skill。Cursor 规则要装进项目目录：`npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`。
 
@@ -30,8 +30,8 @@ curl 版固定到 `v1.9.0` tag，不追 `main`——推了什么就执行什么�
 
 问题不在模型，在于没人把"研究员的判断标准"写给它：什么算证据、
 什么情况直接排除、严重程度怎么定、报告要长什么样。这个仓库就是把
-我自己审计时用的那套检查流程，写成 31 个 Agent Skill：1 个全量
-编排（android-audit）+ 30 个专科。每个 Skill 里都有真实踩过的坑、
+我自己审计时用的那套检查流程，写成 33 个 Agent Skill：1 个全量
+编排（android-audit）+ 32 个专科。每个 Skill 里都有真实踩过的坑、
 误报排除条件、证据要求和报告模板——不是提示词拼凑，是审计清单。
 
 I hunt Android bugs. When I let an AI assistant look at an APK, it reports
@@ -42,11 +42,11 @@ false positives, and the one real bug buried in the noise.
 The model isn't the problem. Nobody wrote down the researcher's judgment:
 what counts as evidence, what to exclude on sight, how to rate severity,
 what a report should look like. This repo is my own audit workflow written
-as 31 Agent Skills — one orchestrator plus 30 specialists, each with
+as 33 Agent Skills — one orchestrator plus 32 specialists, each with
 real pitfalls, false-positive exclusions, evidence requirements, and
 a report template. Not prompt soup. A checklist with teeth.
 
-## 31 个 Skill / The skills
+## 33 个 Skill / The skills
 
 | Skill | 查什么 / What it audits | 一句话 / In one line |
 |---|---|---|
@@ -85,6 +85,9 @@ a report template. Not prompt soup. A checklist with teeth.
 
 | [broadcast-spoofing](skills/broadcast-spoofing/SKILL.md) | 广播伪造 | 广播是喊话不是私聊，验证码喊给全机、支付结果谁都能伪造才算事，限定包名加签名权限没事 |
 | [insecure-logging](skills/insecure-logging/SKILL.md) | 日志泄露 | 光打 Log 不算事，release 明文打 token 还随崩溃上报上传/写可读文件才是问题 |
+
+| [vpn-service](skills/vpn-service/SKILL.md) | VPN 服务 | 全机流量都过它手，收的范围超功能、明文转发、DNS 在隧道外裸奔才是问题 |
+| [autofill-service](skills/autofill-service/SKILL.md) | 自动填充 | 把密码递进别人表单，域名后缀匹配放行仿冒站、保存侧顺手收割上传才是问题 |
 
 报告要引用 MASVS / CWE 名字看 [docs/masvs-map.md](docs/masvs-map.md)，标了 approximate 的是近似映射，别当官方的引用。
 
@@ -179,12 +182,12 @@ explicit false-positive exclusion list — not a hundred noisy findings.
 
 ## 靶场 / Lab
 
-说「只报有证据的」得能测。`lab/` 里 62 个样本：每个专科 skill
-（30 个，编排 Skill 无单点样本）至少一个真漏洞、一个看着像、
-其实没事的误报陷阱，全场 31 真 31 假（文本/伪代码，不用真 APK）。
+说「只报有证据的」得能测。`lab/` 里 66 个样本：每个专科 skill
+（32 个，编排 Skill 无单点样本）至少一个真漏洞、一个看着像、
+其实没事的误报陷阱，全场 33 真 33 假（文本/伪代码，不用真 APK）。
 新增的 content-provider / pending-intent / tapjacking-overlay /
 biometric-auth / intent-redirection / foreground-service /
-clipboard-data / backup-rules / accessibility-service / notification-listener / task-hijacking / flag-secure / play-integrity / broadcast-spoofing / insecure-logging 32 个样本还没跑过 agent，
+clipboard-data / backup-rules / accessibility-service / notification-listener / task-hijacking / flag-secure / play-integrity / broadcast-spoofing / insecure-logging / vpn-service / autofill-service 36 个样本还没跑过 agent，
 没有成绩，别引用。
 把样本喂给 Agent（别让它看答案 `lab/expected.json`），结论收集成 JSON 后跑：
 
@@ -241,5 +244,5 @@ MIT License.
 - [MetaXray](https://github.com/nocoe-ohayo/metaxray) — 零上传图片元数据审计/清洗，浏览器本地跑，复查 100→0
 - [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — 国产 Android SDK 指纹库 + 检测 CLI，63 个 SDK
 - [APKHawk](https://github.com/nocoe-ohayo/apkhawk) — 零依赖 APK 安全扫描 CLI，41 条规则，SARIF 输出
-- **android-vuln-hunter-skills**（本仓库）— 31 个 Agent Skills，让 AI 像 Android 安全研究员一样审计 APK
+- **android-vuln-hunter-skills**（本仓库）— 33 个 Agent Skills，让 AI 像 Android 安全研究员一样审计 APK
 - [VulnTriage MCP](https://github.com/nocoe-ohayo/vulntriage-mcp) — 确定性漏洞分级 MCP 工具：评分/CVSS/查重/Jira 草稿

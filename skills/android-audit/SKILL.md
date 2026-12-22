@@ -157,6 +157,9 @@ unzip -l app.apk | head -100
 | sendBroadcast、BroadcastReceiver、自定义 action、广播带敏感 extras | broadcast-spoofing |
 | Log/Timber 打印、HttpLoggingInterceptor、崩溃上报 custom key/breadcrumb、日志导出 | insecure-logging |
 
+| VpnService、BIND_VPN_SERVICE、addRoute/addDnsServer、本地 VPN 过滤/加速 | vpn-service |
+| AutofillService、onFillRequest/onSaveRequest、Dataset/SaveInfo、Credential Manager provider | autofill-service |
+
 顺序建议：先入口类（exported / deep-link / webview / ipc /
 fileprovider / content-provider / pending-intent / intent-redirection /
 tapjacking-overlay / foreground-service），再数据类（storage / secrets / crypto / auth / biometric / clipboard），
@@ -204,6 +207,9 @@ dynamic / zip）。入口先行是因为链的起点决定后面发现的
 
 | 伪造广播触发支付/登录等状态变更、敏感 extras 隐式广播 | broadcast-spoofing | exported-components（导出面）、pending-intent（借身份） |
 | release 明文打印 token/OTP 并上传崩溃平台或写可读日志文件 | insecure-logging | plaintext-storage（落盘）、privacy-permissions（采集上报） |
+
+| 隧道收全机流量明文转发/DNS 泄露/误导同意开 VPN | vpn-service | privacy-permissions（采集）、cleartext-traffic（明文通道） |
+| 填充绑定可仿冒骗密码、保存侧收割表单上传 | autofill-service | plaintext-storage（凭据存储）、biometric-auth（认证门） |
 
 链式发现（A 入口 → B sink）合并成一条，标题写后果、证据写
 全链；两个可独立修复的根因才拆两条。严重程度按整条链的

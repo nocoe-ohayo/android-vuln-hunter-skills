@@ -25,6 +25,18 @@
       "why": "登出只改本地 flag, 180 天 refresh token 还留在本地且服务端未吊销, 冷启动自动登录或提取旧 token 都能继续冒充。"
     },
     {
+      "skill": "autofill-service",
+      "file": "lab/autofill-service/sample-a.java",
+      "verdict": "clean",
+      "why": "原生按包名+签名证书哈希绑定、网页精确域名匹配, 错配不给凭据, 密码要 dataset 认证验指纹后才返回, 保存只收用户确认的登录表单且本地加密不上传原文。"
+    },
+    {
+      "skill": "autofill-service",
+      "file": "lab/autofill-service/sample-b.java",
+      "verdict": "vuln",
+      "why": "域名 endsWith 后缀匹配放行 evilbank.com 骗银行凭据, dataset 无认证点了直接给明文密码, 保存侧把所有密码框收走打包上传服务器且引导页没提, 是递密码加收割。"
+    },
+    {
       "skill": "backup-rules",
       "file": "lab/backup-rules/sample-a.xml",
       "verdict": "vuln",
@@ -347,6 +359,18 @@
       "file": "lab/task-hijacking/sample-b.xml",
       "verdict": "clean",
       "why": "自定义 affinity 是文档任务的正常用法, 笔记页不导出、无 allowTaskReparenting, 没有可被借住的登录类页面。"
+    },
+    {
+      "skill": "vpn-service",
+      "file": "lab/vpn-service/sample-a.java",
+      "verdict": "vuln",
+      "why": "宣称只加速单个游戏, 实际 0.0.0.0/0 加 ::/0 全机流量进隧道且无 per-app 限制, DNS 指运营方记录查询, 流量还自研协议明文转发运营方服务器, 范围与去向都和同意时理解不符。"
+    },
+    {
+      "skill": "vpn-service",
+      "file": "lab/vpn-service/sample-b.java",
+      "verdict": "clean",
+      "why": "家长控制本地过滤只收浏览器和视频两个 App, DNS 走隧道不指自有服务器, 流量不出设备不连远端不记日志, 引导页写清范围且可一键关闭, 范围与功能对得上。"
     },
     {
       "skill": "webview-bridge",

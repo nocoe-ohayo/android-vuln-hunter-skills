@@ -1,6 +1,6 @@
 # MASVS / CWE map
 
-31 skills, mapped to OWASP MASVS v2 (2.1.0) control groups
+33 skills, mapped to OWASP MASVS v2 (2.1.0) control groups
 and CWE numbers. so a report can cite the standard name
 instead of only my skill name.
 
@@ -45,6 +45,8 @@ fit, not an official mapping. don't quote those as exact.
 | [play-integrity](../skills/play-integrity/SKILL.md) | MASVS-RESILIENCE-1, MASVS-RESILIENCE-2 (approximate) | CWE-862 missing authorization, CWE-294 authentication bypass by capture-replay (approximate) |
 | [broadcast-spoofing](../skills/broadcast-spoofing/SKILL.md) | MASVS-PLATFORM-1 | CWE-925 improper verification of intent by broadcast receiver, CWE-200 exposure of sensitive information (approximate) |
 | [insecure-logging](../skills/insecure-logging/SKILL.md) | MASVS-STORAGE-2, MASVS-PRIVACY-1 (approximate) | CWE-532 insertion of sensitive information into log file, CWE-359 exposure of personal information (approximate) |
+| [vpn-service](../skills/vpn-service/SKILL.md) | MASVS-PRIVACY-1, MASVS-NETWORK-1 (approximate) | CWE-359 exposure of personal information, CWE-319 cleartext transmission of sensitive information (approximate) |
+| [autofill-service](../skills/autofill-service/SKILL.md) | MASVS-AUTH-1, MASVS-PLATFORM-3 (approximate) | CWE-359 exposure of personal information, CWE-862 missing authorization (approximate) |
 
 MASVS groups, for reference: STORAGE, CRYPTO, AUTH,
 NETWORK, PLATFORM, CODE, RESILIENCE, PRIVACY.
