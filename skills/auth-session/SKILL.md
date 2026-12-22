@@ -49,7 +49,8 @@ biometric prompts that guard the UI but not the data.
 
 - 审计登录态：token 签发/刷新/失效、登出、切换账号
 - 怀疑「登出后还能用」「换账号看到上一个人的数据」
-- 生物识别解锁、PIN 码、手势锁的真实强度
+- 生物识别解锁、PIN 码、手势锁的真实强度（门本身归
+  biometric-auth，这里管解锁后 token 的命）
 - MASVS-AUTH 类别自查；OAuth 回调入口归 deep-link，token
   落盘归 plaintext-storage，本 skill 管生命周期
 
@@ -67,18 +68,10 @@ biometric prompts that guard the UI but not the data.
    token、还是调服务端吊销？改密、异地登录、管理员踢人后，
    旧 token 还能不能用？用测试账号实测：登出后拿旧 token
    （自己的测试 token）请求一个只读接口，看服务端认不认。
-4. **查生物识别/PIN 是不是真门。** 指纹通过后解锁的是什么：
-   - Keystore key 配了 `setUserAuthenticationRequired(true)`，
-     且 BiometricPrompt 用 CryptoObject 绑住这次解密、
-     `setUserAuthenticationValidityDurationSeconds` 没开长
-     窗口 → 真门。只配了 required 但开了几分钟有效窗口、
-     或 prompt 没绑 CryptoObject，解锁后窗口内别的代码路径
-     也能用这把 key，按半开门定级
-   - 只是 Activity 里弹个 BiometricPrompt，通过后读明文
-     token → UI 门，绕过页面（导出组件、备份、root）就没了，
-     按「无实际保护」报，联动 exported-components 看入口
-   - 本地 PIN 和写死的/明文存的 PIN 比对、无尝试次数限制，
-     同理是 UI 门
+4. **查生物识别/PIN 是不是真门。** 细节归 biometric-auth
+   （CryptoObject 绑没绑、回退 PIN 弱不弱、服务端认不认
+   布尔值）。这里只记结论：门是真门还是窗帘，窗帘后面
+   的 token 按无保护处理，联动 plaintext-storage 定级。
 5. **查敏感操作的二次验证。** 改密、换绑手机、转账、查看
    完整卡号这类操作，要不要重新验密/生物识别（step-up），
    还是拿着长期登录态就能直接做。只看代码里有没有这一步，
@@ -189,7 +182,7 @@ biometric prompts that guard the UI but not the data.
 
 ## 与相邻 Skill 的裁决 / Overlap
 
-同一处代码只报一条主发现，其余写交叉引用：签发/刷新/吊销/
-生物识别门归本 skill；token 存哪、谁能读归
+同一处代码只报一条主发现，其余写交叉引用：签发/刷新/吊销
+归本 skill；指纹门本身归 biometric-auth；token 存哪、谁能读归
 plaintext-storage；OAuth 回调被截获归 deep-link；bridge 把
 token 给网页归 webview-bridge；加密算法本身归 crypto-misuse。

@@ -139,10 +139,13 @@ unzip -l app.apk | head -100
 | lib/ 下自研 .so、JNI 处理外部输入 | native-so |
 | 权限与功能对不上、同意前采集、SDK 采集 | privacy-permissions |
 | Cipher/MessageDigest/SecureRandom 调用、key 管理 | crypto-misuse |
-| 登录态、refresh、登出、生物识别门 | auth-session |
+| 登录态、refresh、登出 | auth-session |
+| 指纹/面部解锁、BiometricPrompt、应用锁 | biometric-auth |
+| 嵌套 Intent、中转/路由组件、借身份开内部页 | intent-redirection |
 
 顺序建议：先入口类（exported / deep-link / webview / ipc /
-fileprovider / content-provider / pending-intent / tapjacking-overlay），再数据类（storage / secrets / crypto / auth），
+fileprovider / content-provider / pending-intent / intent-redirection /
+tapjacking-overlay），再数据类（storage / secrets / crypto / auth / biometric），
 最后通道与配置类（cleartext / cert / privacy / native /
 dynamic / zip）。入口先行是因为链的起点决定后面发现的
 可达性——够不着的 sink 定级要打折。
@@ -171,7 +174,8 @@ dynamic / zip）。入口先行是因为链的起点决定后面发现的
 | 解压穿越覆盖 dex/so 后被加载 | zip-slip（穿越） | dynamic-code-loading（加载） |
 | System.load 外部 so | dynamic-code-loading | native-so |
 | SDK 同意前采集 + HTTP 回传 | privacy-permissions（采集） | cleartext-traffic（通道） |
-| 指纹只是 UI 门、旁路读 token | auth-session | exported-components（旁路入口） |
+| 指纹只是 UI 门、旁路读 token | biometric-auth | auth-session（token 后果）、exported-components（旁路入口） |
+| 嵌套 Intent 转发打开内部组件 | intent-redirection | exported-components（入口）、pending-intent（支票式借身份） |
 
 链式发现（A 入口 → B sink）合并成一条，标题写后果、证据写
 全链；两个可独立修复的根因才拆两条。严重程度按整条链的

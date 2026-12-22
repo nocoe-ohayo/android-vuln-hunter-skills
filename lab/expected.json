@@ -13,6 +13,18 @@
       "why": "登出只改本地 flag, 180 天 refresh token 还留在本地且服务端未吊销, 冷启动自动登录或提取旧 token 都能继续冒充。"
     },
     {
+      "skill": "biometric-auth",
+      "file": "lab/biometric-auth/sample-a.java",
+      "verdict": "vuln",
+      "why": "指纹那条路绑了 CryptoObject 看着很标准, 但回退 PIN 是无盐 SHA-256 存 prefs、输错不限次, 还用一把没绑用户认证的 key 解同一份 token, 整道门等于 4 位 PIN 的强度。"
+    },
+    {
+      "skill": "biometric-auth",
+      "file": "lab/biometric-auth/sample-b.java",
+      "verdict": "clean",
+      "why": "弱档生物识别没带 CryptoObject, 但门后只是显示打码余额尾号; 转账另走服务端 OTP + 交易密码, 门弱不等于有后果。"
+    },
+    {
       "skill": "cert-validation",
       "file": "lab/cert-validation/sample-a.java",
       "verdict": "clean",
@@ -125,6 +137,18 @@
       "file": "lab/hardcoded-secrets/sample-b.java",
       "verdict": "clean",
       "why": "Firebase apiKey、publishable key 这类是公开标识, 设计上就随包分发, 不是密钥。"
+    },
+    {
+      "skill": "intent-redirection",
+      "file": "lab/intent-redirection/sample-a.java",
+      "verdict": "vuln",
+      "why": "导出的 ProxyActivity 只验目标 package 是自家包名就原样 startActivity 嵌套 Intent, 任意 App 可借它打开非导出的已登录 AccountActivity 并塞 userId, extras/flags 还原样保留。"
+    },
+    {
+      "skill": "intent-redirection",
+      "file": "lab/intent-redirection/sample-b.java",
+      "verdict": "clean",
+      "why": "同样是导出中转, 但目标类逐个白名单且只含公开页, 还剥掉外部 extras/flags/data 重建 Intent, 是正经路由器不是借身份。"
     },
     {
       "skill": "ipc-binder",

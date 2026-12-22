@@ -1,6 +1,6 @@
 # MASVS / CWE map
 
-19 skills, mapped to OWASP MASVS v2 (2.1.0) control groups
+21 skills, mapped to OWASP MASVS v2 (2.1.0) control groups
 and CWE numbers. so a report can cite the standard name
 instead of only my skill name.
 
@@ -26,6 +26,8 @@ fit, not an official mapping. don't quote those as exact.
 | [hardcoded-secrets](../skills/hardcoded-secrets/SKILL.md) | MASVS-CRYPTO-2, MASVS-STORAGE-1 | CWE-798 hardcoded credentials, CWE-321 hardcoded cryptographic key |
 | [crypto-misuse](../skills/crypto-misuse/SKILL.md) | MASVS-CRYPTO-1, MASVS-CRYPTO-2 | CWE-327 broken or risky cryptographic algorithm, CWE-326 inadequate encryption strength, CWE-338 weak PRNG |
 | [auth-session](../skills/auth-session/SKILL.md) | MASVS-AUTH-1, MASVS-AUTH-3 | CWE-613 insufficient session expiration, CWE-384 session fixation (approximate) |
+| [biometric-auth](../skills/biometric-auth/SKILL.md) | MASVS-AUTH-2 | CWE-287 improper authentication (approximate), CWE-862 missing authorization (approximate) |
+| [intent-redirection](../skills/intent-redirection/SKILL.md) | MASVS-PLATFORM-1 | CWE-441 unintended proxy / confused deputy (approximate), CWE-926 improper export of Android components (approximate) |
 | [zip-slip](../skills/zip-slip/SKILL.md) | MASVS-CODE-4 | CWE-22 path traversal, CWE-73 external control of file name (approximate) |
 | [dynamic-code-loading](../skills/dynamic-code-loading/SKILL.md) | MASVS-CODE-4 (approximate), MASVS-RESILIENCE (approximate) | CWE-494 download of code without integrity check, CWE-829 inclusion of functionality from untrusted control sphere |
 | [native-so](../skills/native-so/SKILL.md) | MASVS-CODE-4 (approximate) | CWE-119 improper restriction of operations within memory buffer, CWE-120 buffer copy without size check (approximate) |
