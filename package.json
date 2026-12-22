@@ -2,7 +2,7 @@
   "bin": {
     "android-vuln-hunter-skills": "bin/install.js"
   },
-  "description": "37 Agent Skills that teach Claude Code / Codex / Cursor to audit an APK like an Android security researcher",
+  "description": "39 Agent Skills that teach Claude Code / Codex / Cursor to audit an APK like an Android security researcher",
   "engines": {
     "node": ">=16.7"
   },
@@ -31,5 +31,5 @@
     "type": "git",
     "url": "git+https://github.com/nocoe-ohayo/android-vuln-hunter-skills.git"
   },
-  "version": "1.12.0"
+  "version": "1.13.0"
 }

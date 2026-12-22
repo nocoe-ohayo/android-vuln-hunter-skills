@@ -443,6 +443,30 @@
       "file": "lab/zip-slip/sample-b.java",
       "verdict": "vuln",
       "why": "条目名直接拼路径无规范化校验, ../ 能写到解压目录外, 且产物会被加载执行, 可覆盖插件代码。"
+    },
+    {
+      "skill": "device-admin",
+      "file": "lab/device-admin/sample-a.java",
+      "verdict": "clean",
+      "why": "企业 MDM 场景, policy 只含锁屏/密码策略且与功能对得上, 触发走服务端签名指令无导出入口, 解除路径明确。"
+    },
+    {
+      "skill": "device-admin",
+      "file": "lab/device-admin/sample-b.java",
+      "verdict": "vuln",
+      "why": "手电筒以防卸载话术骗激活拿到 wipe 全套 policy, 且导出的 Receiver 无权限校验, 任意 App 发广播可触发锁屏/擦除, 还阻断卸载无找回。"
+    },
+    {
+      "skill": "keystore",
+      "file": "lab/keystore/sample-a.java",
+      "verdict": "vuln",
+      "why": "保险箱宣称指纹加密, 但 vault_key 未设 setUserAuthenticationRequired, 不过指纹框的代码路径可静默解密, 认证只是 UI 门。"
+    },
+    {
+      "skill": "keystore",
+      "file": "lab/keystore/sample-b.java",
+      "verdict": "clean",
+      "why": "key 绑强生物认证且有效期 30 秒, 新录指纹使旧 key 失效, attestation challenge 服务端下发并验链/包名签名, 无明文副本。"
     }
   ]
 }

@@ -1,6 +1,6 @@
 # MASVS / CWE map
 
-37 skills, mapped to OWASP MASVS v2 (2.1.0) control groups
+39 skills, mapped to OWASP MASVS v2 (2.1.0) control groups
 and CWE numbers. so a report can cite the standard name
 instead of only my skill name.
 
@@ -51,6 +51,8 @@ fit, not an official mapping. don't quote those as exact.
 | [ime-keyboard](../skills/ime-keyboard/SKILL.md) | MASVS-PRIVACY-1, MASVS-PLATFORM-3 (approximate) | CWE-359 exposure of personal information, CWE-200 exposure of sensitive information (approximate) |
 | [media-projection](../skills/media-projection/SKILL.md) | MASVS-PRIVACY-1, MASVS-PLATFORM-3 (approximate) | CWE-359 exposure of personal information, CWE-862 missing authorization (approximate) |
 | [account-manager](../skills/account-manager/SKILL.md) | MASVS-AUTH-1, MASVS-PLATFORM-1 (approximate) | CWE-862 missing authorization, CWE-359 exposure of personal information (approximate) |
+| [device-admin](../skills/device-admin/SKILL.md) | MASVS-PLATFORM-1, MASVS-PRIVACY-1 (approximate) | CWE-862 missing authorization, CWE-451 user interface misrepresentation (approximate) |
+| [keystore](../skills/keystore/SKILL.md) | MASVS-CRYPTO-2, MASVS-AUTH-2 (approximate) | CWE-862 missing authorization (approximate), CWE-311 missing encryption of sensitive data (approximate) |
 
 MASVS groups, for reference: STORAGE, CRYPTO, AUTH,
 NETWORK, PLATFORM, CODE, RESILIENCE, PRIVACY.

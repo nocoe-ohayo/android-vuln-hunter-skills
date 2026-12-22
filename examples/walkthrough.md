@@ -97,7 +97,7 @@ fingerprints. numbers drift, these two catch it.
 
 ---
 
-37 skills, lab 74 samples (37 real / 37 trap).
+39 skills, lab 78 samples (39 real / 39 trap).
 blind test on the old 30 tied, with and without
 skills. new samples not run yet, no score.
 full story in the README, read it before
