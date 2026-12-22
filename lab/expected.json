@@ -193,6 +193,18 @@
       "why": "同意后才初始化 SDK、不读 IMEI、定位按需申请且拒绝可降级, 流程合规。"
     },
     {
+      "skill": "tapjacking-overlay",
+      "file": "lab/tapjacking-overlay/sample-a.java",
+      "verdict": "vuln",
+      "why": "付款确认页一击扣款, 根布局和按钮都没 filterTouchesWhenObscured, 也没开 hideOverlayWindows, 悬浮窗盖住就能骗点确认。"
+    },
+    {
+      "skill": "tapjacking-overlay",
+      "file": "lab/tapjacking-overlay/sample-b.java",
+      "verdict": "clean",
+      "why": "声明 SYSTEM_ALERT_WINDOW 是悬浮球功能; 转账确认页根布局过滤被遮挡点击、开了 hideOverlayWindows, 回调还查 obscured flag, 盖住也点不进去。"
+    },
+    {
       "skill": "webview-bridge",
       "file": "lab/webview-bridge/sample-a.java",
       "verdict": "clean",

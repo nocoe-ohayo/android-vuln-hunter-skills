@@ -14,7 +14,7 @@
 #   光凭 manifest 里写了名字不足以删东西——那玩意儿谁都能伪造。
 set -euo pipefail
 
-KNOWN_SKILLS="android-audit auth-session cert-validation cleartext-traffic content-provider crypto-misuse deep-link dynamic-code-loading exported-components fileprovider hardcoded-secrets ipc-binder native-so pending-intent plaintext-storage privacy-permissions webview-bridge zip-slip"
+KNOWN_SKILLS="android-audit auth-session cert-validation cleartext-traffic content-provider crypto-misuse deep-link dynamic-code-loading exported-components fileprovider hardcoded-secrets ipc-binder native-so pending-intent plaintext-storage privacy-permissions tapjacking-overlay webview-bridge zip-slip"
 MANIFEST=".android-vuln-hunter-skills.manifest"
 MARKER=".avh-owned"
 OWNER_ID="android-vuln-hunter-skills"
@@ -28,16 +28,16 @@ CALLER_PWD="$PWD"  # 先记下调用者在哪，cd 之后 OLDPWD 不可靠。别
 # 可以提前定好：README 的 curl 链接和这里写同一个 tag，发版时
 # 给那个 commit 打上同名 tag 推上去，两边就严丝合缝。
 # 想再加一层校验的，设 AVH_TARBALL_SHA256=<哈希> 会在解压前比对。
-PINNED_REF="v1.2.0"
+PINNED_REF="v1.3.0"
 
 # 身边 skills/ 的内容指纹。只查 frontmatter 的 name: 行太弱了，
-# 谁都能照着抄 18 行假的出来，curl 版在别人项目目录里一跑就把
+# 谁都能照着抄 19 行假的出来，curl 版在别人项目目录里一跑就把
 # 假 skill 装进 ~/.claude 还报成功。所以逐文件对 SHA-256。
 # 代价：改了任何 SKILL.md 都得更新这里，不然本地跑会当成
 # 「不是我们的」跑去下载。tests 里有一条专门查这个，忘了更新
 # 测试会喊。重新生成就对每个文件跑 sha256sum 抄过来，没啥花活。
 SKILL_HASHES="
-skills/android-audit/SKILL.md 29d776ac3a2db42f83cf18b0cf7e6d866825a0d7e58a2f3c70fdd9a71c9cc7d2
+skills/android-audit/SKILL.md c9eb105cdfb4715e3e4c7cd58a70b50ff970f7acbfa5346d9475fd6c98083654
 skills/auth-session/SKILL.md bb3831ecb9ab9652c1794361c53c2a56204e329ad89f82e8cfaf971492020c35
 skills/cert-validation/SKILL.md 4a5f64c55d470bc5710ca17aa82ba894484c094854da48ade4303166022e9b47
 skills/cleartext-traffic/SKILL.md 5ddf62379efeec6913788edbd3179f2b110f7b076209d3b533a429089c989fa2
@@ -53,9 +53,10 @@ skills/native-so/SKILL.md 83043098fbb0659ce7e73e6d5f837dfbeb8d054234901e60b59221
 skills/pending-intent/SKILL.md 64c32eee362533038b626cd79965476034312954ef2fbc9f439540f870fa4be8
 skills/plaintext-storage/SKILL.md b66cbb5863e6495dbbc85819208d294c5656273d090910d3a797f2fb5847fb1b
 skills/privacy-permissions/SKILL.md afd9626ac3c59a49e4219ec70ab9d26c516cb5a495d6639c4861d36792a745d6
+skills/tapjacking-overlay/SKILL.md 150c4cffe530c4b54fa793dc9b0710d0284748c5ecf3da00ea6c79ef00b6dd47
 skills/webview-bridge/SKILL.md a48e2d3af292ae0d2c2aff2034be9d98f273f9a8545ce926218a5b7bdd3285b2
 skills/zip-slip/SKILL.md 3af5337af9ed90583d7327ed4b273c9bdb1ac0a63bf98dffe9105866b63003a9
-skills/android-audit/templates/report.md de519c2571453b250292210d80dbb00630d366028cc055862596f0416b36e187
+skills/android-audit/templates/report.md 45b338513f98e1ad9acffa1d006e10a4533275276bb1c21b6c0a38ab21e53742
 "
 MAX_DOWNLOAD_BYTES=20971520   # 20MB，仓库本体远小于这个
 MAX_UNPACKED_BYTES=52428800   # 解压后 50MB，防 gzip 炸弹
@@ -75,7 +76,7 @@ usage() {
   echo "      ./install.sh --dry-run --all"
   echo "  --all 只装 Claude Code + Codex；Cursor 请显式 --cursor /path/to/project"
   echo "  --uninstall 不带目标时卸 Claude Code + Codex；--dry-run 只打印不落盘，可和 --uninstall 组合"
-  echo "  --list 列出 18 个 skill；--only a,b 只装这几个；--agents claude,codex 等于 --claude --codex"
+  echo "  --list 列出 19 个 skill；--only a,b 只装这几个；--agents claude,codex 等于 --claude --codex"
 }
 
 add_target() {
@@ -114,7 +115,7 @@ while [ $_i -lt ${#_args[@]} ]; do
       add_target cursor "$_arg" ;;
     --list)
       for n in $KNOWN_SKILLS; do echo "$n"; done; exit 0 ;;
-    --version|-v) echo "1.2.0"; exit 0 ;;
+    --version|-v) echo "1.3.0"; exit 0 ;;
     --only|--only=*)
       case "${_args[$_i]}" in --only=*) _v="${_args[$_i]#--only=}" ;;
         *) _i=$((_i + 1)); _v="${_args[$_i]:-}" ;; esac
@@ -166,10 +167,10 @@ if [ "$_has_explicit_cursor" -eq 1 ]; then
   done
   TARGET_KIND=("${_kinds[@]}"); TARGET_ARG=("${_args2[@]}")
 fi
-# --only 把 18 个全选了（不管顺序）就是全量。以前只认和名单
-# 一字不差的顺序，反着列全 18 个去卸载，旧版残留会被当成
+# --only 把 19 个全选了（不管顺序）就是全量。以前只认和名单
+# 一字不差的顺序，反着列全 19 个去卸载，旧版残留会被当成
 # 「没选中的」留下来，manifest 也清不干净。
-if [ -n "$SELECTED" ] && [ "$(echo $SELECTED | wc -w)" -eq 18 ]; then
+if [ -n "$SELECTED" ] && [ "$(echo $SELECTED | wc -w)" -eq 19 ]; then
   SELECTED="$KNOWN_SKILLS"
 fi
 if [ ${#TARGET_KIND[@]} -eq 0 ]; then
@@ -653,7 +654,7 @@ install_home() {  # $1=工具名 $2=dest
 # Cursor 的 globs 是逗号分隔的裸字符串，不是 YAML 数组——写成
 # ["**/*.java"] 那种它不认，规则永远不自动触发，还不报错。
 # 每个 skill 触发的文件也不一样：native-so 该盯 .cpp/.h，
-# ipc-binder 该盯 .aidl，18 条全挂同一串 xml/java 只会一开文件
+# ipc-binder 该盯 .aidl，19 条全挂同一串 xml/java 只会一开文件
 # 全涌进来。apk 是二进制，挂了也白挂，不挂。
 cursor_globs() {
   case "$1" in
@@ -668,6 +669,7 @@ cursor_globs() {
     ipc-binder)          echo '**/*.aidl, **/*.java, **/*.kt, **/*.smali, **/AndroidManifest.xml' ;;
     native-so)           echo '**/*.c, **/*.cpp, **/*.cc, **/*.h, **/*.hpp, **/CMakeLists.txt, **/*.mk' ;;
     pending-intent)      echo '**/*.java, **/*.kt, **/*.smali, **/AndroidManifest.xml' ;;
+    tapjacking-overlay)  echo '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.xml' ;;
     plaintext-storage)   echo '**/*.java, **/*.kt, **/*.smali, **/*backup*.xml, **/*data_extraction*.xml, **/AndroidManifest.xml' ;;
     privacy-permissions) echo '**/AndroidManifest.xml, **/*.java, **/*.kt, **/*.kts, **/*.gradle' ;;
     webview-bridge)      echo '**/*.java, **/*.kt, **/*.smali, **/*.html, **/*.js' ;;
