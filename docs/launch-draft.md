@@ -10,12 +10,12 @@ webview = rce, api_key string = secret leak.
 100 findings, 90 fake, real one buried.
 
 so i wrote down how i actually judge.
-43 skills for claude code / codex / cursor.
-1 orchestrator + 42 specialist.
+45 skills for claude code / codex / cursor.
+1 orchestrator + 44 specialist.
 each one: when to use, workflow, pitfalls,
 false positive exclude, evidence, severity.
 
-lab has 86 samples, 43 real 43 trap.
+lab has 90 samples, 45 real 45 trap.
 blind test on old 30 tied btw. with skills
 and without, same score. proves nothing yet,
 i wrote that in readme first line.
@@ -25,7 +25,7 @@ github.com/nocoe-ohayo/android-vuln-hunter-skills
 
 ## Show HN / reddit 标题备选
 
-- Show HN: 43 agent skills that teach an AI to audit an APK like a researcher, not a scanner
+- Show HN: 45 agent skills that teach an AI to audit an APK like a researcher, not a scanner
 - i got tired of AI reporting every exported Activity as critical, so i wrote my audit workflow as skills
 
 ## 正文骨架(英文,短句)
@@ -52,6 +52,6 @@ PR welcome. more people poke, judgment sharper.
 ## 别这么发
 
 - 不写"首个/最强/革命性",没那回事
-- 不报没跑过的分数,86 样本只有就绪没有成绩
+- 不报没跑过的分数,90 样本只有就绪没有成绩
 - 不拿 tied 的盲测当卖点吹,写清局限反而是卖点
 - 一次只发一个渠道,先看反馈再说

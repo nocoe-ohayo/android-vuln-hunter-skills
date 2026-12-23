@@ -515,6 +515,30 @@
       "file": "lab/bluetooth-ble/sample-b.java",
       "verdict": "vuln",
       "why": "开锁特征值裸写权限不要求绑定加密, 写入不验设备身份收到 0x01 即开锁, 广播还带固定用户 ID 可追踪。"
+    },
+    {
+      "skill": "play-billing",
+      "file": "lab/play-billing/sample-a.java",
+      "verdict": "clean",
+      "why": "purchaseToken 交服务端调 Play Developer API 核对状态/档位/到期并绑账号查唯一, pending 不发权益, 退款过期走 RTDN 收回。"
+    },
+    {
+      "skill": "play-billing",
+      "file": "lab/play-billing/sample-b.java",
+      "verdict": "vuln",
+      "why": "购买回调直接置 isPremium 并只上报 productId+paid 标记让服务端开通, 不验 purchaseToken, 恢复购买不绑账号, 退款过期不收回。"
+    },
+    {
+      "skill": "nearby-connections",
+      "file": "lab/nearby-connections/sample-a.java",
+      "verdict": "clean",
+      "why": "连接先亮认证数字、用户比对确认才接受, 文件存私有目录且文件名清洗, 不自动打开, 传输完停广播。"
+    },
+    {
+      "skill": "nearby-connections",
+      "file": "lab/nearby-connections/sample-b.java",
+      "verdict": "vuln",
+      "why": "后台常驻广播且 onConnectionInitiated 自动接受不验身份, 文件按发送方文件名拼路径落下载目录并自动打开, BYTES 里的 url 直接拉起。"
     }
   ]
 }

@@ -14,10 +14,10 @@
 ```bash
 npx skills add nocoe-ohayo/android-vuln-hunter-skills        # skills.sh 生态，交互选 skill 和 agent
 npx -y github:nocoe-ohayo/android-vuln-hunter-skills --all  # 不想选，直接全装 Claude Code + Codex
-curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.15.0/install.sh | bash -s -- --all
+curl -fsSL https://raw.githubusercontent.com/nocoe-ohayo/android-vuln-hunter-skills/v1.16.0/install.sh | bash -s -- --all
 ```
 
-curl 版固定到 `v1.15.0` tag，不追 `main`——推了什么就执行什么太刺激。脚本下载 tarball 时下的是同一个 tag（别把脚本钉一个 commit、tarball 钉它爹，那样装到的永远是上一版的 skill），解压前查成员（链接、`..` 逃逸、大小上限都拒）。维护者注：发新版时上面链接里的 tag 和 `install.sh` 里的 `PINNED_REF` 一起换，再给那个 commit 打上同名 tag 推上去——tag 在 GitHub 上不存在的话这条 curl 直接 404。
+curl 版固定到 `v1.16.0` tag，不追 `main`——推了什么就执行什么太刺激。脚本下载 tarball 时下的是同一个 tag（别把脚本钉一个 commit、tarball 钉它爹，那样装到的永远是上一版的 skill），解压前查成员（链接、`..` 逃逸、大小上限都拒）。维护者注：发新版时上面链接里的 tag 和 `install.sh` 里的 `PINNED_REF` 一起换，再给那个 commit 打上同名 tag 推上去——tag 在 GitHub 上不存在的话这条 curl 直接 404。
 
 装完把 APK 丢给 Agent 说一句「用 android-audit 全量审计这个 APK，只报有证据的」就行；只查一类就点名对应专科 Skill。Cursor 规则要装进项目目录：`npx -y github:nocoe-ohayo/android-vuln-hunter-skills --cursor /path/to/your-project`。
 
@@ -30,8 +30,8 @@ curl 版固定到 `v1.15.0` tag，不追 `main`——推了什么就执行什么
 
 问题不在模型，在于没人把"研究员的判断标准"写给它：什么算证据、
 什么情况直接排除、严重程度怎么定、报告要长什么样。这个仓库就是把
-我自己审计时用的那套检查流程，写成 43 个 Agent Skill：1 个全量
-编排（android-audit）+ 42 个专科。每个 Skill 里都有真实踩过的坑、
+我自己审计时用的那套检查流程，写成 45 个 Agent Skill：1 个全量
+编排（android-audit）+ 44 个专科。每个 Skill 里都有真实踩过的坑、
 误报排除条件、证据要求和报告模板——不是提示词拼凑，是审计清单。
 
 I hunt Android bugs. When I let an AI assistant look at an APK, it reports
@@ -42,11 +42,11 @@ false positives, and the one real bug buried in the noise.
 The model isn't the problem. Nobody wrote down the researcher's judgment:
 what counts as evidence, what to exclude on sight, how to rate severity,
 what a report should look like. This repo is my own audit workflow written
-as 43 Agent Skills — one orchestrator plus 42 specialists, each with
+as 45 Agent Skills — one orchestrator plus 44 specialists, each with
 real pitfalls, false-positive exclusions, evidence requirements, and
 a report template. Not prompt soup. A checklist with teeth.
 
-## 43 个 Skill / The skills
+## 45 个 Skill / The skills
 
 | Skill | 查什么 / What it audits | 一句话 / In one line |
 |---|---|---|
@@ -98,6 +98,8 @@ a report template. Not prompt soup. A checklist with teeth.
 | [package-installer](skills/package-installer/SKILL.md) | 应用内安装 | App 自己装 APK 是功能，下载不验签、任意 App 递个地址就装，等于把手机交出去 |
 | [nfc-hce](skills/nfc-hce/SKILL.md) | NFC 卡模拟 | 攻击者贴一下就行，锁屏还应答、应答静态能重放，等于隔着口袋复制你的门禁卡 |
 | [bluetooth-ble](skills/bluetooth-ble/SKILL.md) | 蓝牙 BLE | 无线半径就是攻击面，开锁特征值裸写不绑不加密，附近谁都能写一个字节 |
+| [play-billing](skills/play-billing/SKILL.md) | 内购与订阅 | 客户端说付了不算付了，服务端不验 purchaseToken、一份收据开一百个账号，会员等于白送 |
+| [nearby-connections](skills/nearby-connections/SKILL.md) | 近场连接 | 半径内谁都能敲门，serviceId 就在包里；自动接受加文件自动打开，陌生人往你手机里塞文件 |
 
 报告要引用 MASVS / CWE 名字看 [docs/masvs-map.md](docs/masvs-map.md)，标了 approximate 的是近似映射，别当官方的引用。
 
@@ -192,12 +194,12 @@ explicit false-positive exclusion list — not a hundred noisy findings.
 
 ## 靶场 / Lab
 
-说「只报有证据的」得能测。`lab/` 里 86 个样本：每个专科 skill
-（42 个，编排 Skill 无单点样本）至少一个真漏洞、一个看着像、
-其实没事的误报陷阱，全场 43 真 43 假（文本/伪代码，不用真 APK）。
+说「只报有证据的」得能测。`lab/` 里 90 个样本：每个专科 skill
+（44 个，编排 Skill 无单点样本）至少一个真漏洞、一个看着像、
+其实没事的误报陷阱，全场 45 真 45 假（文本/伪代码，不用真 APK）。
 新增的 content-provider / pending-intent / tapjacking-overlay /
 biometric-auth / intent-redirection / foreground-service /
-clipboard-data / backup-rules / accessibility-service / notification-listener / task-hijacking / flag-secure / play-integrity / broadcast-spoofing / insecure-logging / vpn-service / autofill-service / local-server / ime-keyboard / media-projection / account-manager / device-admin / keystore / sms-otp / package-installer / nfc-hce / bluetooth-ble 56 个样本还没跑过 agent，
+clipboard-data / backup-rules / accessibility-service / notification-listener / task-hijacking / flag-secure / play-integrity / broadcast-spoofing / insecure-logging / vpn-service / autofill-service / local-server / ime-keyboard / media-projection / account-manager / device-admin / keystore / sms-otp / package-installer / nfc-hce / bluetooth-ble / play-billing / nearby-connections 60 个样本还没跑过 agent，
 没有成绩，别引用。
 把样本喂给 Agent（别让它看答案 `lab/expected.json`），结论收集成 JSON 后跑：
 
@@ -256,5 +258,5 @@ MIT License.
 - [MetaXray](https://github.com/nocoe-ohayo/metaxray) — 零上传图片元数据审计/清洗，浏览器本地跑，复查 100→0
 - [cn-sdk-atlas](https://github.com/nocoe-ohayo/cn-sdk-atlas) — 国产 Android SDK 指纹库 + 检测 CLI，63 个 SDK
 - [APKHawk](https://github.com/nocoe-ohayo/apkhawk) — 零依赖 APK 安全扫描 CLI，41 条规则，SARIF 输出
-- **android-vuln-hunter-skills**（本仓库）— 43 个 Agent Skills，让 AI 像 Android 安全研究员一样审计 APK
+- **android-vuln-hunter-skills**（本仓库）— 45 个 Agent Skills，让 AI 像 Android 安全研究员一样审计 APK
 - [VulnTriage MCP](https://github.com/nocoe-ohayo/vulntriage-mcp) — 确定性漏洞分级 MCP 工具：评分/CVSS/查重/Jira 草稿

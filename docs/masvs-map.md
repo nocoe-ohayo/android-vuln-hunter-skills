@@ -1,6 +1,6 @@
 # MASVS / CWE map
 
-43 skills, mapped to OWASP MASVS v2 (2.1.0) control groups
+45 skills, mapped to OWASP MASVS v2 (2.1.0) control groups
 and CWE numbers. so a report can cite the standard name
 instead of only my skill name.
 
@@ -57,6 +57,8 @@ fit, not an official mapping. don't quote those as exact.
 | [package-installer](../skills/package-installer/SKILL.md) | MASVS-CODE-4, MASVS-PLATFORM-1 (approximate) | CWE-494 download of code without integrity check, CWE-862 missing authorization (approximate) |
 | [nfc-hce](../skills/nfc-hce/SKILL.md) | MASVS-PLATFORM-1, MASVS-AUTH-2 (approximate) | CWE-294 authentication bypass by capture-replay, CWE-862 missing authorization (approximate) |
 | [bluetooth-ble](../skills/bluetooth-ble/SKILL.md) | MASVS-NETWORK-1, MASVS-PLATFORM-1 (approximate) | CWE-862 missing authorization, CWE-294 authentication bypass by capture-replay (approximate) |
+| [play-billing](../skills/play-billing/SKILL.md) | MASVS-AUTH-3, MASVS-PLATFORM-1 (approximate) | CWE-862 missing authorization, CWE-294 authentication bypass by capture-replay (approximate) |
+| [nearby-connections](../skills/nearby-connections/SKILL.md) | MASVS-NETWORK-1, MASVS-PLATFORM-1 (approximate) | CWE-862 missing authorization, CWE-22 path traversal (approximate) |
 
 MASVS groups, for reference: STORAGE, CRYPTO, AUTH,
 NETWORK, PLATFORM, CODE, RESILIENCE, PRIVACY.
